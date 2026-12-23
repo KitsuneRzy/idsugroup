@@ -12,7 +12,7 @@ export default function Catatan() {
     <><ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ gap: 12, paddingBottom: 130 }}>
       <Hero name="Catatan penolakan" sub="Terbuka untuk semua karyawan" onOut={() => router.replace('/(app)/absen')} outLabel="Kembali" />
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
-        <Card><Text style={{ color: C.mut }}>Pengajuan izin, sakit, atau pulang lebih awal yang ditolak Super Admin dihitung sebagai alfa. Alasannya ditulis di sini agar semua karyawan tahu.</Text></Card>
+        <Card><Text style={{ color: C.mut }}>Pengajuan izin, sakit, atau pulang lebih awal yang ditolak Admin dihitung sebagai alfa.</Text></Card>
         {!l.length && <Card><Text>Belum ada catatan penolakan.</Text></Card>}
         {l.map((x, i) => <Card key={i}><Text style={{ fontWeight: '800' }}>{x.full_name} · {x.unit}</Text><Text>{TYPE[x.type]} · tanggal {x.day}</Text>
           <Text style={{ color: C.red, fontWeight: '700' }}>Ditolak: {x.reason}</Text><Text style={{ color: C.mut }}>Dihitung alfa · diputuskan {String(x.decided_at).slice(0, 10)}</Text></Card>)}
