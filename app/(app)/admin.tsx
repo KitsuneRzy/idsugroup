@@ -75,7 +75,7 @@ function Karyawan() {
     setUnitAccess(prev => ({ ...prev, [p.id]: next }));
     load();
   };
-  const rm = (p: any) => ask('Hapus permanen ' + p.full_name + '?', 'Hanya berhasil jika belum ada riwayat. Kalau karyawan berhenti bekerja, matikan saja tombol "Akun aktif".', async () => { const { error } = await supabase.functions.invoke('delete-employee', { body: { id: p.id } }); if (error) notify('Tidak bisa dihapus', 'Karyawan sudah punya riwayat. Matikan saja tombol "Akun aktif".'); load(); }, 'Hapus');
+  const rm = (p: any) => ask('Hapus / nonaktifkan ' + p.full_name + '?', 'Jika masih ada riwayat, sistem hanya menonaktifkan akun dan mempertahankan seluruh riwayat. Akun tanpa riwayat akan dihapus permanen.', async () => { const { data, error } = await supabase.functions.invoke('delete-employee', { body: { id: p.id } }); if (error) notify('Gagal memproses akun', error.message); else if (data?.deactivated) toast('Akun dinonaktifkan. Riwayat tetap dipertahankan.', 'ok'); else toast('Akun karyawan dihapus.', 'ok'); load(); }, 'Lanjutkan');
   return (<>
     <Card><H t="Tambah karyawan" /><In label="Username" value={f.username} onChangeText={v => setF({ ...f, username: v })} /><In label="Nama lengkap" autoCapitalize="words" value={f.full_name} onChangeText={v => setF({ ...f, full_name: v })} />
       <Chips opts={UNITS} v={f.unit} set={u => setF({ ...f, unit: u })} />
