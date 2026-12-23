@@ -55,7 +55,10 @@ function Karyawan() {
     const target = l.find(x => x.id === id);
     const args: any = { p_user_id: id };
     if (p.unit !== undefined) args.p_unit_codes = [p.unit];
-    if (p.is_head !== undefined) {
+    if (p.role !== undefined) {
+      args.p_role = p.role;
+      if (p.role === 'employee' && target) args.p_unit_codes = [target.unit];
+    } else if (p.is_head !== undefined) {
       args.p_role = p.is_head ? 'unit_head' : 'employee';
       if (!p.is_head && p.unit === undefined && target) args.p_unit_codes = [target.unit];
     }
@@ -81,14 +84,14 @@ function Karyawan() {
       <Chips opts={UNITS} v={f.unit} set={u => setF({ ...f, unit: u })} />
       {actorRole === 'manager' ? <Chips opts={['employee','unit_head','admin','manager']} v={f.role} set={role => setF({ ...f, role, is_head: role === 'unit_head' })} /> : <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Kepala unit</Text><Switch value={f.is_head} onValueChange={v => setF({ ...f, is_head: v, role: v ? 'unit_head' : 'employee' })} /></View>}
       <Btn t="Simpan karyawan" onPress={async () => { if (!f.username.trim() || !f.full_name.trim()) return notify('Lengkapi dulu', 'Username dan nama lengkap wajib diisi.'); const payload = { ...f, role: actorRole === 'manager' ? f.role : (f.is_head ? 'unit_head' : 'employee') }; const { error } = await supabase.functions.invoke('create-employee', { body: payload }); if (error) { let m = error.message; try { const j = await (error as any).context.json(); m = j.error ?? m; } catch {} if ((error as any).name === 'FunctionsFetchError') toast('Koneksi ke fungsi gagal. Pastikan fungsi create-employee sudah dipasang dan internet aktif.', 'err'); return; } setF({ ...f, username: '', full_name: '' }); load(); }} /></Card>
-    {l.map(p => <Card key={p.id}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar path={p.avatar_path} name={p.full_name} /><Text style={{ fontWeight: '700', flex: 1 }}>{p.full_name} · {p.unit}{p.is_head ? ' · Kepala' : ''}{p.active ? '' : ' · NONAKTIF'}</Text></View>
+    {l.map(p => <Card key={p.id}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar path={p.avatar_path} name={p.full_name} /><Text style={{ fontWeight: '700', flex: 1 }}>{p.full_name} · {p.unit} · {p.role}{p.is_head ? ' · Kepala' : ''}{p.active ? '' : ' · NONAKTIF'}</Text></View>
       {p.is_head ? <View style={{ gap: 6 }}>
         <Text style={{ color: C.mut, fontWeight: '700' }}>Penugasan unit kepala unit (bisa lebih dari satu)</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {UNITS.map(un => <Btn key={un} soft={!(unitAccess[p.id] ?? [p.unit]).includes(un)} t={un} onPress={() => toggleUnitAccess(p,un)} />)}
         </View>
       </View> : <Chips opts={UNITS} v={p.unit} set={un => upd(p.id, { unit: un })} />}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Kepala unit</Text><Switch value={p.is_head} onValueChange={v => upd(p.id, { is_head: v })} /></View>
+      {actorRole === 'manager' ? <Chips opts={['employee','unit_head','admin','manager']} v={p.role} set={role => upd(p.id,{ role })} /> : ['employee','unit_head'].includes(p.role) && <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Kepala unit</Text><Switch value={p.is_head} onValueChange={v => upd(p.id, { is_head: v })} /></View>}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Akun aktif</Text><Switch value={p.active} onValueChange={v => upd(p.id, { active: v })} /></View>
       {p.is_head && (unitAccess[p.id] ?? [p.unit]).includes('IDSUCON') && <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Bebas absensi harian</Text><Switch value={p.exempt} onValueChange={v => upd(p.id, { exempt: v })} /></View>}
       <Btn soft t="Hapus karyawan" onPress={() => rm(p)} />
