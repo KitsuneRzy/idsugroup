@@ -23,7 +23,7 @@ export default function Panjar() {
           {r.map(x => <View key={x.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text style={{ flex: 1 }}>{x.created_at.slice(0, 10)} · {x.note ?? '-'}</Text>
             <Text style={{ fontWeight: '700', color: x.kind === 'MASUK' ? C.ok : C.red }}>{x.kind === 'MASUK' ? '+' : '−'} {rp(Number(x.amount))}</Text></View>)}
-          <Text style={{ color: C.mut }}>Permintaan panjar dilakukan di luar aplikasi. Hanya Super Admin yang mencatat.</Text></Card>
+          <Text style={{ color: C.mut }}>Permintaan panjar dilakukan di luar aplikasi. Hanya Admin yang mencatat.</Text></Card>
       </View>
     </ScrollView><EmpIsland active="panjar" /></>);
 }
