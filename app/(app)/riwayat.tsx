@@ -3,7 +3,7 @@ import { View, Text, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { EmpIsland } from '../../lib/Nav';
-import { Card, C, H, Hero, hm, today, rp } from '../../lib/ui';
+import { Btn, Card, C, H, Hero, hm, today, rp } from '../../lib/ui';
 const NAME: any = { HADIR: 'Hadir', IZIN: 'Izin', SAKIT: 'Sakit', CUTI: 'Cuti', ALFA: 'Alfa', PULANG_AWAL: 'Pulang lebih awal' };
 const KIND: any = { CHECK_IN: 'Masuk', MIDDAY: 'Siang', CHECK_OUT: 'Pulang' }, Q: any = { BIRUNI: [2, 1], BASC: [2, 2] };
 export default function Riwayat() {
@@ -45,6 +45,7 @@ export default function Riwayat() {
     <><ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ gap: 12, paddingBottom: 130 }}>
       <Hero name={d?.me?.full_name ?? ' '} sub={d?.per ? `Periode ${d.per.starts_on} s/d ${d.per.ends_on}` : 'Riwayat & rekap'} onOut={() => router.replace('/(app)/absen')} outLabel="Kembali" />
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
+        <Btn soft t="Ajukan koreksi absensi" onPress={() => router.push('/(app)/koreksi-saya')} />
         {d && !d.per && <Card><Text>Belum ada periode yang OPEN untuk unit Anda.</Text></Card>}
         {d?.per && <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{T(sum.hadir, 'Hadir', C.ok)}{T(sum.late, 'Terlambat', C.red)}{T(sum.izin, 'Izin')}{T(sum.sakit, 'Sakit')}{T(sum.cuti, 'Cuti')}{T(sum.alfa, 'Alfa', C.red)}{d.me.unit === 'IDSUCON' && T(sum.lem, 'Jam lembur')}{d.me.unit === 'BIRUNI' && T(rp(sum.fine), 'Total denda', C.red)}</View>
