@@ -22,8 +22,8 @@ Deno.serve(async (req) => {
     if (authError || !user) return J({ error: 'Sesi tidak valid' }, 401);
 
     const { data: actor } = await sb.from('profiles')
-      .select('role,active').eq('id', user.id).maybeSingle();
-    if (!actor?.active || !['admin', 'manager'].includes(actor.role)) {
+      .select('role,active,device_revoked').eq('id', user.id).maybeSingle();
+    if (!actor?.active || actor.device_revoked || !['admin', 'manager'].includes(actor.role)) {
       return J({ error: 'Hanya admin atau manager aktif' }, 403);
     }
 
