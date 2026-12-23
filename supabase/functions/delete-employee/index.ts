@@ -43,9 +43,9 @@ Deno.serve(async (req) => {
     const tables = ['attendance', 'leave_requests', 'advances', 'fine_ledger', 'day_status', 'warning_letters'];
     let hasHistory = false;
     for (const table of tables) {
-      const { data, error } = await sb.from(table).select('*', { head: true, count: 'exact' }).eq('user_id', id);
+      const { count, error } = await sb.from(table).select('user_id', { head: true, count: 'exact' }).eq('user_id', id);
       if (error) return J({ error: `Gagal memeriksa riwayat ${table}: ${error.message}` }, 500);
-      if ((data as any)?.length || (error as any)?.count > 0) hasHistory = true;
+      if ((count ?? 0) > 0) hasHistory = true;
     }
 
     if (hasHistory) {
