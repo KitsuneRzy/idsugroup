@@ -32,7 +32,7 @@ export default function Profil() {
       <View style={{ paddingHorizontal: 16, gap: 12 }}>
         <Card><View style={{ alignItems: 'center', gap: 10 }}><Avatar path={me?.avatar_path} name={me?.full_name} size={120} />
           <Text style={{ fontSize: 20, fontWeight: '800' }}>{me?.full_name}</Text><Text style={{ color: C.mut }}>@{me?.username} · Unit {me?.unit}</Text></View></Card>
-        <Card><H t="Foto profil" /><Text style={{ color: C.mut }}>Foto otomatis dikecilkan agar hemat kuota.</Text>
+        <Card><H t="Foto profil" /><Text style={{ color: C.mut }}>Upload foto profil.</Text>
           <Btn disabled={busy} t={busy ? 'Mengunggah…' : '📷 Ambil foto dengan kamera'} onPress={() => change(true)} /><Btn disabled={busy} soft t="🖼️ Pilih dari galeri" onPress={() => change(false)} /></Card>
         <Card><H t="Akun" /><Btn red t="Keluar dari aplikasi" onPress={() => supabase.auth.signOut()} /></Card>
       </View></ScrollView><EmpIsland active="profil" /></>);
