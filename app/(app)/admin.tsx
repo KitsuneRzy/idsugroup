@@ -41,15 +41,36 @@ function useList(table: string, sel = '*', order = 'created_at') {
 }
 function Karyawan() {
   const [l, load] = useList('profiles', '*', 'full_name'); const [f, setF] = useState({ username: '', full_name: '', unit: 'BIRUNI', is_head: false });
+  const [unitAccess, setUnitAccess] = useState<Record<string, string[]>>({});
+  const loadAccess = useCallback(async () => {
+    const { data } = await supabase.from('user_unit_access').select('user_id,unit_code');
+    const next: Record<string,string[]> = {};
+    (data ?? []).forEach((x: any) => { (next[x.user_id] ??= []).push(x.unit_code); });
+    setUnitAccess(next);
+  }, []);
+  useEffect(() => { loadAccess(); }, [loadAccess, l]);
   const upd = async (id: string, p: any) => {
+    const target = l.find(x => x.id === id);
     const args: any = { p_user_id: id };
     if (p.unit !== undefined) args.p_unit_codes = [p.unit];
-    if (p.is_head !== undefined) args.p_role = p.is_head ? 'unit_head' : 'employee';
+    if (p.is_head !== undefined) {
+      args.p_role = p.is_head ? 'unit_head' : 'employee';
+      if (!p.is_head && p.unit === undefined && target) args.p_unit_codes = [target.unit];
+    }
     if (p.active !== undefined) args.p_active = p.active;
     if (p.exempt !== undefined) args.p_exempt = p.exempt;
     if (p.device_revoked !== undefined) args.p_device_revoked = p.device_revoked;
     const { error } = await supabase.rpc('admin_update_employee', args);
     if (error) err(error); else toast('Data karyawan diperbarui', 'ok');
+    load();
+  };
+  const toggleUnitAccess = async (p: any, unit: string) => {
+    const current = unitAccess[p.id] ?? [p.unit];
+    const next = current.includes(unit) ? current.filter(x => x !== unit) : [...current, unit];
+    if (!next.length) return notify('Minimal satu unit harus ditetapkan.');
+    const { error } = await supabase.rpc('admin_update_employee', { p_user_id: p.id, p_unit_codes: next });
+    if (error) return err(error);
+    setUnitAccess(prev => ({ ...prev, [p.id]: next }));
     load();
   };
   const rm = (p: any) => ask('Hapus permanen ' + p.full_name + '?', 'Hanya berhasil jika belum ada riwayat. Kalau karyawan berhenti bekerja, matikan saja tombol "Akun aktif".', async () => { const { error } = await supabase.functions.invoke('delete-employee', { body: { id: p.id } }); if (error) notify('Tidak bisa dihapus', 'Karyawan sudah punya riwayat. Matikan saja tombol "Akun aktif".'); load(); }, 'Hapus');
@@ -59,10 +80,15 @@ function Karyawan() {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Kepala unit</Text><Switch value={f.is_head} onValueChange={v => setF({ ...f, is_head: v })} /></View>
       <Btn t="Simpan karyawan" onPress={async () => { if (!f.username.trim() || !f.full_name.trim()) return notify('Lengkapi dulu', 'Username dan nama lengkap wajib diisi.'); const { error } = await supabase.functions.invoke('create-employee', { body: f }); if (error) { let m = error.message; try { const j = await (error as any).context.json(); m = j.error ?? m; } catch {} if ((error as any).name === 'FunctionsFetchError') toast('Koneksi ke fungsi gagal. Pastikan fungsi create-employee sudah dipasang dan internet aktif.', 'err'); return; } setF({ ...f, username: '', full_name: '' }); load(); }} /></Card>
     {l.map(p => <Card key={p.id}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar path={p.avatar_path} name={p.full_name} /><Text style={{ fontWeight: '700', flex: 1 }}>{p.full_name} · {p.unit}{p.is_head ? ' · Kepala' : ''}{p.active ? '' : ' · NONAKTIF'}</Text></View>
-      <Chips opts={UNITS} v={p.unit} set={un => upd(p.id, { unit: un })} />
+      {p.is_head ? <View style={{ gap: 6 }}>
+        <Text style={{ color: C.mut, fontWeight: '700' }}>Penugasan unit kepala unit (bisa lebih dari satu)</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {UNITS.map(un => <Btn key={un} soft={!(unitAccess[p.id] ?? [p.unit]).includes(un)} t={un} onPress={() => toggleUnitAccess(p,un)} />)}
+        </View>
+      </View> : <Chips opts={UNITS} v={p.unit} set={un => upd(p.id, { unit: un })} />}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Kepala unit</Text><Switch value={p.is_head} onValueChange={v => upd(p.id, { is_head: v })} /></View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Akun aktif</Text><Switch value={p.active} onValueChange={v => upd(p.id, { active: v })} /></View>
-      {p.unit === 'IDSUCON' && p.is_head && <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Bebas absensi harian</Text><Switch value={p.exempt} onValueChange={v => upd(p.id, { exempt: v })} /></View>}
+      {p.is_head && (unitAccess[p.id] ?? [p.unit]).includes('IDSUCON') && <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Bebas absensi harian</Text><Switch value={p.exempt} onValueChange={v => upd(p.id, { exempt: v })} /></View>}
       <Btn soft t="Hapus karyawan" onPress={() => rm(p)} />
       <Btn soft={p.device_revoked} red={!p.device_revoked} t={p.device_revoked ? 'Pulihkan akses perangkat' : 'Cabut akses perangkat'} onPress={() => upd(p.id, { device_revoked: !p.device_revoked })} /></Card>)}</>);
 }
