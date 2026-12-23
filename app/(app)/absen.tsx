@@ -87,6 +87,7 @@ export default function Absen() {
     <><ScrollView style={{ flex: 1, backgroundColor: '#F1F4FB' }} contentContainerStyle={[s.c, { paddingBottom: 130 }]} keyboardShouldPersistTaps="handled">
       <Hero bleed={20} avatarUri={avatarUrl(me.avatar_path)} name={me.full_name} sub={me.unit + (me.is_head ? ' · Kepala unit' : '')} clock={wib().toISOString().slice(11, 16).replace(':', '.')} onOut={() => supabase.auth.signOut()} />
       <Ann />
+      {me.role === 'unit_head' && <Pressable style={s.info} onPress={() => router.push('/(app)/kepala')}><Text style={{ fontWeight: '800', color: '#2B3FD6' }}>📋 Buka tugas kepala unit · rekomendasi izin & koreksi absensi</Text></Pressable>}
       <Reveal>
       {sp && sp.work_date === today() && <View style={s.sp}><Text style={s.spt}>⚠️ SURAT PERINGATAN SP-{sp.level} DITERBITKAN</Text><Text style={{ color: '#fff' }}>Anda terlambat setelah semua allowance habis. Hubungi Super Admin.</Text></View>}
       {warnHard && <View style={s.sp}><Text style={s.spt}>⚠️ PERINGATAN KERAS</Text><Text style={{ color: '#fff' }}>Seluruh allowance keterlambatan Anda sudah HABIS. Jika masih terlambat, Anda akan diberikan SURAT PERINGATAN.</Text></View>}
