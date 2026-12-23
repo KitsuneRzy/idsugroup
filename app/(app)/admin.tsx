@@ -13,7 +13,7 @@ const TABS = ['Ringkasan', 'Karyawan', 'Periode', 'Kalender', 'Panjar', 'Izin', 
 const err = (e: any) => toast('Gagal: ' + friendly(String(e?.message ?? e)), 'err');
 
 const MAIN = [{ k: 'Ringkasan', icon: '📊', label: 'Ringkasan' }, { k: 'Karyawan', icon: '👥', label: 'Karyawan' }, { k: 'Izin', icon: '✉️', label: 'Izin' }, { k: 'Laporan', icon: '📄', label: 'Laporan' }, { k: '__more', icon: '⋯', label: 'Lainnya' }];
-const MORE = [['Periode', '🗓️'], ['Kalender', '🎌'], ['Panjar', '💰'], ['Denda', '🧾'], ['Cuti', '🏖️'], ['Surat', '⚠️'], ['Koreksi', '🛠️'], ['Pengumuman', '📢'], ['Perangkat', '📱'], ['Lokasi', '📍'], ['Pengaturan', '⚙️']];
+const MORE = [['Periode', '🗓️'], ['Kalender', '🎌'], ['Panjar', '💰'], ['Denda', '🧾'], ['Cuti', '🏖️'], ['Surat', '⚠️'], ['Koreksi', '🛠️'], ['Permohonan Koreksi', '🧾'], ['Pengumuman', '📢'], ['Perangkat', '📱'], ['Lokasi', '📍'], ['Pengaturan', '⚙️']];
 export default function Admin() {
   const [t, setT] = useState('Ringkasan'); const [more, setMore] = useState(false);
   return (
@@ -22,7 +22,7 @@ export default function Admin() {
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 130 }}>
         {t === 'Ringkasan' && <Ringkasan />}{t === 'Karyawan' && <Karyawan />}{t === 'Izin' && <Izin />}{t === 'Laporan' && <Laporan />}
         {t === 'Periode' && <Periode />}{t === 'Kalender' && <Kalender />}{t === 'Panjar' && <Panjar />}{t === 'Denda' && <Denda />}{t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat />}
-        {t === 'Koreksi' && <Koreksi />}{t === 'Pengumuman' && <Pengumuman />}{t === 'Perangkat' && <Perangkat />}{t === 'Lokasi' && <Lokasi />}{t === 'Pengaturan' && <Pengaturan />}
+        {t === 'Koreksi' && <Koreksi />}{t === 'Permohonan Koreksi' && <KoreksiWorkflow />}{t === 'Pengumuman' && <Pengumuman />}{t === 'Perangkat' && <Perangkat />}{t === 'Lokasi' && <Lokasi />}{t === 'Pengaturan' && <Pengaturan />}
       </ScrollView>
       <Island items={MAIN} active={MAIN.some(x => x.k === t) ? t : '__more'} onPress={k => (k === '__more' ? setMore(true) : setT(k))} />
       <Modal visible={more} transparent animationType="fade" onRequestClose={() => setMore(false)}>
@@ -268,6 +268,66 @@ function Koreksi() {
     <Btn soft disabled={!sel || !ot} t="Simpan lembur manual" onPress={async () => { const { data, error } = await supabase.from('attendance').update({ overtime_hours: +ot }).eq('user_id', sel.id).eq('work_date', day).eq('kind', 'CHECK_OUT').select(); error ? err(error) : notify(data?.length ? 'Lembur tersimpan' : 'Tidak ada absen pulang pada tanggal ini'); }} />
     <Btn soft disabled={!sel} t="Bebaskan denda tanggal ini (BIRUNI)" onPress={async () => { const { data } = await supabase.from('attendance').update({ fine: 0 }).eq('user_id', sel.id).eq('work_date', day).eq('kind', 'CHECK_IN').select(); if (!data?.length) toast('Tidak ada absen masuk pada tanggal ini', 'err'); }} />
     <Btn soft disabled={!sel} t="Hapus status tanggal ini" onPress={() => del('day_status', 'Hapus status')} /><Btn red disabled={!sel} t="Hapus catatan absen tanggal ini" onPress={() => del('attendance', 'Hapus catatan absen')} /></Card>);
+}
+
+
+function KoreksiWorkflow() {
+  const [l, load] = useList('attendance_correction_requests', '*, profiles(full_name,unit)', 'submitted_at');
+  const [role, setRole] = useState('');
+  const [rej, setRej] = useState<any>(null);
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from('profiles').select('role').eq('id', user.id).single();
+      setRole(data?.role ?? '');
+    })();
+  }, []);
+  async function act(r: any, decision: string, note?: string) {
+    let error: any = null;
+    if (role === 'admin') {
+      ({ error } = await supabase.rpc('admin_forward_attendance_correction', { p_request_id: r.id, p_note: note ?? null }));
+    } else if (role === 'manager') {
+      ({ error } = await supabase.rpc('manager_decide_attendance_correction', { p_request_id: r.id, p_decision: decision, p_note: note ?? null }));
+    }
+    if (error) return err(error);
+    toast('Permohonan koreksi berhasil diproses', 'ok');
+    load();
+  }
+  const visible = l.filter(r =>
+    (role === 'admin' && r.workflow_status === 'PENDING_ADMIN') ||
+    (role === 'manager' && r.workflow_status === 'PENDING_MANAGER') ||
+    ['APPROVED','REJECTED'].includes(r.workflow_status)
+  );
+  return (<>
+    <Card><H t="Alur persetujuan koreksi absensi" />
+      <Text style={{ color: C.mut }}>Kepala unit meneruskan rekomendasi, admin memverifikasi, dan manager mengambil keputusan akhir.</Text>
+      <Text style={{ color: C.mut }}>Peran akun saat ini: {role || 'memuat…'}</Text>
+      <Btn soft t="Muat ulang" onPress={load} />
+    </Card>
+    {!visible.length && <Text>Belum ada permohonan pada tahap ini.</Text>}
+    {visible.map(r => <Card key={r.id}>
+      <Text style={{ fontWeight: '800' }}>{r.profiles?.full_name} · {r.unit_code}</Text>
+      <Text>Absensi sumber #{r.attendance_id} · {r.submitted_at?.slice(0,10)}</Text>
+      <Text style={{ color: C.mut }}>Data awal: {JSON.stringify(r.original_snapshot)}</Text>
+      <Text style={{ color: C.mut }}>Usulan: {JSON.stringify(r.proposed_snapshot)}</Text>
+      <Text style={{ fontWeight: '700' }}>Tahap: {r.workflow_status}</Text>
+      {role === 'admin' && r.workflow_status === 'PENDING_ADMIN' &&
+        <Btn t="Verifikasi & teruskan ke manager" onPress={() => act(r,'FORWARD')} />}
+      {role === 'manager' && r.workflow_status === 'PENDING_MANAGER' && <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}><Btn t="Setujui" onPress={() => act(r,'APPROVE')} /></View>
+        <View style={{ flex: 1 }}><Btn red t="Tolak" onPress={() => setRej(r)} /></View>
+      </View>}
+      {['APPROVED','REJECTED'].includes(r.workflow_status) &&
+        <Text style={{ color: r.workflow_status === 'APPROVED' ? C.ok : C.red }}>Keputusan akhir: {r.workflow_status}</Text>}
+    </Card>)}
+    {rej && <Ask title="Alasan penolakan koreksi" fields={[{ k: 'r', label: 'Alasan (wajib)' }]}
+      onClose={() => setRej(null)}
+      onOk={v => {
+        if (!v.r.trim()) return toast('Alasan penolakan wajib diisi', 'err');
+        const target = rej; setRej(null); act(target,'REJECT',v.r.trim());
+      }} />}
+  </>);
 }
 
 function Pengumuman() {
