@@ -1,0 +1,34 @@
+ABSENSI IDSUGROUP - PROYEK SIAP BUILD (ukuran APK dikecilkan)
+==============================================================
+
+SEBELUM BUILD (sekali saja)
+1. Supabase > SQL Editor: jalankan berurutan schema.sql, v2.sql ... sampai v9.sql
+   (semuanya ada di folder "supabase"). Jika database lama sudah menjalankan sampai v8, cukup jalankan v9.sql.
+2. Edge Functions: pasang create-employee dan delete-employee (isi file di supabase/functions), lalu isi Secret APP_KEY.
+3. Buka file eas.json, ganti 3 tulisan "GANTI-DENGAN-..." dengan URL Supabase, anon key, dan APP_KEY (sama dengan Secret APP_KEY).
+
+BUILD APK (di terminal, di dalam folder ini)
+   npm install
+   npx eas-cli login
+   npx eas-cli init
+   npx eas-cli build -p android --profile preview
+
+Tunggu 10-20 menit. Di akhir muncul link unduhan APK. "Upload ke Expo" dilakukan otomatis oleh perintah build di atas.
+
+YANG SUDAH DIKECILKAN
+- Hanya paket yang dipakai aplikasi (tanpa reanimated, gesture-handler, web, dan lainnya dari template bawaan).
+- APK hanya untuk HP 64-bit (arm64-v8a), yang dipakai hampir semua HP Android sejak 2017.
+  Jika ada HP lama 32-bit yang gagal memasang, ubah "buildArchs" di app.json menjadi ["arm64-v8a","armeabi-v7a"].
+- Pengecilan lanjutan R8/ProGuard dimatikan dulu agar aplikasi pasti terbuka. Setelah aplikasi berjalan baik, boleh dinyalakan
+  ("enableProguardInReleaseBuilds" dan "enableShrinkResourcesInReleaseBuilds" di app.json menjadi true) untuk menghemat beberapa MB lagi.
+- Hanya Android. Ikon kecil. Tanpa aset template.
+
+CATATAN
+- Mencoba lewat Expo Go: jalankan "npx expo start" (buat file .env dari .env.example). Versi Expo Go di HP harus cocok dengan SDK proyek (SDK 58).
+- Notifikasi saat aplikasi ditutup memerlukan pengaturan Firebase (lihat petunjuk sebelumnya). Selebihnya jalan tanpa itu.
+- Daftar uji aturan: CHECKLIST_ATURAN.md
+
+JIKA APLIKASI TIDAK MAU TERBUKA / LANGSUNG TERTUTUP
+- Aplikasi sekarang menampilkan pesan "Konfigurasi belum lengkap" jika URL Supabase / anon key / APP_KEY di eas.json masih kosong
+  atau masih berisi tulisan GANTI-DENGAN-... Perbaiki eas.json lalu build ulang (isi eas.json dibaca saat BUILD, bukan saat dijalankan).
+- URL Supabase harus berbentuk https://xxxx.supabase.co tanpa garis miring di ujung.

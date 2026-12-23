@@ -1,0 +1,14 @@
+{
+  "cli": { "appVersionSource": "local" },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "GANTI-DENGAN-URL-SUPABASE",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "GANTI-DENGAN-ANON-KEY",
+        "EXPO_PUBLIC_APP_KEY": "GANTI-DENGAN-APP-KEY"
+      }
+    }
+  }
+}
