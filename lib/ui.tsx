@@ -63,12 +63,12 @@ export function CountUp({ to, style, duration = 900 }: any) {
 export function Kpi({ n, label, color, delay = 0 }: any) { return <Card delay={delay}><CountUp to={n} style={{ fontSize: 32, fontWeight: '800', color }} /><Text style={{ color: C.mut, fontSize: 12 }}>{label}</Text></Card>; }
 export function Skeleton({ h = 70 }: { h?: number }) {
   const a = useRef(new Animated.Value(0.4)).current;
-  useEffect(() => { const l = Animated.loop(Animated.sequence([Animated.timing(a, { toValue: 1, duration: 700, useNativeDriver: true }), Animated.timing(a, { toValue: 0.4, duration: 700, useNativeDriver: true })])); l.start(); return () => l.stop(); }, []);
+  useEffect(() => { const l = Animated.loop(Animated.sequence([Animated.timing(a, { toValue: 1, duration: 1200, useNativeDriver: true }), Animated.timing(a, { toValue: 0.4, duration: 1200, useNativeDriver: true })])); l.start(); return () => l.stop(); }, []);
   return <Animated.View style={{ height: h, borderRadius: 22, backgroundColor: '#DDE3F2', opacity: a }} />;
 }
 export function Bar({ pct, color = C.pri }: any) {
   const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: Math.max(0, Math.min(100, pct || 0)), duration: 900, useNativeDriver: false }).start(); }, [pct]);
+  useEffect(() => { Animated.timing(a, { toValue: Math.max(0, Math.min(100, pct || 0)), duration: 1500, useNativeDriver: false }).start(); }, [pct]);
   return <View style={{ height: 10, backgroundColor: '#E3E8F5', borderRadius: 8, overflow: 'hidden' }}><Animated.View style={{ height: 10, borderRadius: 8, backgroundColor: color, width: a.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }} /></View>;
 }
 export function Reveal({ children, delay = 0 }: any) {
