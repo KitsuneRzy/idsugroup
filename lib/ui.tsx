@@ -73,13 +73,13 @@ export function Bar({ pct, color = C.pri }: any) {
 }
 export function Reveal({ children, delay = 0 }: any) {
   const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 450, delay, useNativeDriver: true }).start(); }, []);
+  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 900, delay, useNativeDriver: true }).start(); }, []);
   return <Animated.View style={{ gap: 10, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }
 // Tombol utama berdenyut pelan saat siap ditekan
 export function Pulse({ on, children }: any) {
   const a = useRef(new Animated.Value(1)).current;
-  useEffect(() => { if (!on) { a.setValue(1); return; } const l = Animated.loop(Animated.sequence([Animated.timing(a, { toValue: 1.03, duration: 900, useNativeDriver: true }), Animated.timing(a, { toValue: 1, duration: 900, useNativeDriver: true })])); l.start(); return () => l.stop(); }, [on]);
+  useEffect(() => { if (!on) { a.setValue(1); return; } const l = Animated.loop(Animated.sequence([Animated.timing(a, { toValue: 1.03, duration: 1500, useNativeDriver: true }), Animated.timing(a, { toValue: 1, duration: 900, useNativeDriver: true })])); l.start(); return () => l.stop(); }, [on]);
   return <Animated.View style={{ transform: [{ scale: a }] }}>{children}</Animated.View>;
 }
 // Pesan berhasil (hijau) / gagal (merah) yang meluncur dari atas
@@ -114,7 +114,7 @@ export function Hero({ name, sub, clock, onOut, outLabel = 'Keluar', bleed = 0, 
 }
 export const Card = ({ children, delay = 0 }: any) => {
   const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 380, delay, useNativeDriver: true }).start(); }, []);
+  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 800, delay, useNativeDriver: true }).start(); }, []);
   return <Animated.View style={[u.card, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }]}>{children}</Animated.View>;
 };
 export const H = ({ t }: { t: string }) => <Text style={u.h}>{t}</Text>;
