@@ -20,7 +20,7 @@ const REASONS = ['Sedang ada orderan', 'Ke bengkel', 'Isi solar', 'Ke kantor'];
 const rp = (n: number) => 'Rp ' + n.toLocaleString('id-ID');
 
 export default function Absen() {
-  const [me, setMe] = useState<any>(null); const [done, setDone] = useState<any[]>([]); const [holiday, setHoliday] = useState<string | null>(null);
+  const [me, setMe] = useState<any>(null); const [canGroup, setCanGroup] = useState(false); const [done, setDone] = useState<any[]>([]); const [holiday, setHoliday] = useState<string | null>(null);
   const [saldo, setSaldo] = useState(0); const [cam, setCam] = useState(false); const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<any>(null); const router = useRouter(); const [ask2, setAsk2] = useState(false);
   const [grp, setGrp] = useState<null | Kind>(null); const [roster, setRoster] = useState<any[] | null>(null); const [shotG, setShotG] = useState<any>(null);
@@ -30,7 +30,7 @@ export default function Absen() {
 
   const load = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    const { data: p } = await supabase.from('profiles').select('*').eq('id', user!.id).single(); setMe(p);
+    const { data: p } = await supabase.from('profiles').select('*').eq('id', user!.id).single(); setMe(p); const { data: access } = await supabase.from('user_unit_access').select('unit_code').eq('user_id', user!.id); setCanGroup(p?.role === 'unit_head' && (access ?? []).some((x: any) => x.unit_code === 'IDSUCON'));
     const { data: a } = await supabase.from('attendance').select('*').eq('user_id', user!.id).eq('work_date', today()); setDone(a ?? []);
     const { data: h } = await supabase.from('holidays').select('reason').eq('day', today()).maybeSingle(); setHoliday(h?.reason ?? null);
     const { data: b } = await supabase.from('advance_balance').select('saldo').eq('user_id', user!.id).maybeSingle(); setSaldo(Number(b?.saldo ?? 0));
@@ -55,7 +55,7 @@ export default function Absen() {
   const QT: any = { BIRUNI: [2, 1], BASC: [2, 2] }, qt = QT[me.unit];
   const left1 = qt && quota ? qt[0] - quota.a1 : null, left2 = qt && quota ? qt[1] - quota.a2 : null;
   const warnHard = me.unit === 'BASC' && !!quota && left1 === 0 && left2 === 0;
-  const needGps = !!grp || me.unit === 'IDSUCON' || (me.unit === 'BASC' && next === 'MIDDAY');
+  const needGps = !!grp || canGroup || me.unit === 'IDSUCON' || (me.unit === 'BASC' && next === 'MIDDAY');
 
   async function send(shot: { uri: string; at: Date; lat?: number; lng?: number }, kind: Kind, reason?: string) {
     setBusy(true);
@@ -87,6 +87,7 @@ export default function Absen() {
     <><ScrollView style={{ flex: 1, backgroundColor: '#F1F4FB' }} contentContainerStyle={[s.c, { paddingBottom: 130 }]} keyboardShouldPersistTaps="handled">
       <Hero bleed={20} avatarUri={avatarUrl(me.avatar_path)} name={me.full_name} sub={me.unit + (me.is_head ? ' · Kepala unit' : '')} clock={wib().toISOString().slice(11, 16).replace(':', '.')} onOut={() => supabase.auth.signOut()} />
       <Ann />
+      {me.role === 'unit_head' && <Pressable style={s.info} onPress={() => router.push('/(app)/kepala')}><Text style={{ fontWeight: '800', color: '#2B3FD6' }}>📋 Buka tugas kepala unit · rekomendasi izin & koreksi absensi</Text></Pressable>}
       <Reveal>
       {sp && sp.work_date === today() && <View style={s.sp}><Text style={s.spt}>⚠️ SURAT PERINGATAN SP-{sp.level} DITERBITKAN</Text><Text style={{ color: '#fff' }}>Anda terlambat setelah semua allowance habis. Hubungi Super Admin.</Text></View>}
       {warnHard && <View style={s.sp}><Text style={s.spt}>⚠️ PERINGATAN KERAS</Text><Text style={{ color: '#fff' }}>Seluruh allowance keterlambatan Anda sudah HABIS. Jika masih terlambat, Anda akan diberikan SURAT PERINGATAN.</Text></View>}
@@ -106,10 +107,11 @@ export default function Absen() {
               {LABEL[d.kind as Kind]} {hm(d.captured_at)}
               {d.allowance === 'A1' ? ' · allowance 1' : d.allowance === 'A2' ? ' · allowance 2' : d.allowance === 'LATE' ? ' · terlambat' : ''}{Number(d.fine) > 0 ? ` · denda ${rp(Number(d.fine))}` : ''}
               {d.overtime_hours ? ` · lembur ${d.overtime_hours} jam` : ''}</Text>)}
+            {me.unit === 'IDSUCON' && !canGroup && <Text style={s.info}>Absensi IDSUCON dicatat oleh kepala unit yang ditugaskan.</Text>}
             {me.unit !== 'IDSUCON' && <Pulse on={!!next && !busy}><Pressable disabled={!next || busy} style={[s.btn, (!next || busy) && { backgroundColor: '#C9D0D8' }]}
               onPress={() => (warnHard && next === 'CHECK_IN') ? confirmBox('⚠️ PERINGATAN KERAS', 'Seluruh allowance keterlambatan Anda sudah HABIS. Jika Anda masih terlambat hari ini, Anda akan diberikan SURAT PERINGATAN.', start, 'Saya mengerti, lanjut') : start()}>
               <Text style={s.bt}>{next ? LABEL[next] : 'Absensi hari ini selesai'}</Text></Pressable></Pulse>}
-            {me.unit === 'IDSUCON' && (['CHECK_IN', 'CHECK_OUT'] as Kind[]).map(k => <Btn key={k} disabled={done.some(d => d.kind === k)} t={k === 'CHECK_IN' ? 'Absen masuk' : 'Absen pulang'} onPress={async () => { if (!(await unlock())) return; if (!perm?.granted) await askPerm(); setGrp(k); setCam(true); }} />)}
+            {canGroup && (['CHECK_IN', 'CHECK_OUT'] as Kind[]).map(k => <Btn key={k} disabled={done.some(d => d.kind === k)} t={k === 'CHECK_IN' ? 'Absen masuk' : 'Absen pulang'} onPress={async () => { if (!(await unlock())) return; if (!perm?.granted) await askPerm(); setGrp(k); setCam(true); }} />)}
             <Btn soft t="Izin / sakit / pulang awal" onPress={() => setMore(true)} />
           </>}
       <Pressable style={s.saldo} onPress={() => router.push('/(app)/catatan')}><Text>📋 Catatan pengajuan ditolak</Text></Pressable>
