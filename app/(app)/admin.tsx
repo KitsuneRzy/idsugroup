@@ -75,7 +75,7 @@ function Kalender() {
     <Card><H t="Tambah hari libur / acara" /><In label="Tanggal (YYYY-MM-DD)" value={f.day} onChangeText={day => setF({ ...f, day })} /><In label="Alasan (wajib, tampil di aplikasi)" value={f.reason} onChangeText={reason => setF({ ...f, reason })} />
       <Chips opts={['LIBUR', 'ACARA']} v={f.kind} set={kind => setF({ ...f, kind })} />
       <Btn t="Simpan" onPress={async () => { if (!f.reason.trim()) return notify('Alasan wajib diisi'); const { error } = await supabase.from('holidays').upsert(f); if (error) return err(error); load(); }} />
-      <Text style={{ color: C.mut }}>Hari Minggu otomatis libur. ACARA = acara wajib di hari libur; peserta dicatat di sini.</Text></Card>
+      <Text style={{ color: C.mut }}>Hari Minggu otomatis libur.</Text></Card>
     {l.map(h => <Card key={h.day}><Text style={{ fontWeight: '700' }}>{h.day} · {h.kind}</Text><Text>{h.reason}</Text>
       {h.kind === 'ACARA' && <Btn soft t="Catat peserta acara" onPress={async () => { const { data } = await supabase.from('profiles').select('id,full_name').eq('active', true).order('full_name'); setPr(data ?? []); setEv(h); }} />}
       <Btn soft t="Hapus" onPress={async () => { await supabase.from('holidays').delete().eq('day', h.day); load(); }} /></Card>)}
