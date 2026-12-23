@@ -41,7 +41,17 @@ function useList(table: string, sel = '*', order = 'created_at') {
 }
 function Karyawan() {
   const [l, load] = useList('profiles', '*', 'full_name'); const [f, setF] = useState({ username: '', full_name: '', unit: 'BIRUNI', is_head: false });
-  const upd = async (id: string, p: any) => { const { error } = await supabase.from('profiles').update(p).eq('id', id); if (error) err(error); load(); };
+  const upd = async (id: string, p: any) => {
+    const args: any = { p_user_id: id };
+    if (p.unit !== undefined) args.p_unit_codes = [p.unit];
+    if (p.is_head !== undefined) args.p_role = p.is_head ? 'unit_head' : 'employee';
+    if (p.active !== undefined) args.p_active = p.active;
+    if (p.exempt !== undefined) args.p_exempt = p.exempt;
+    if (p.device_revoked !== undefined) args.p_device_revoked = p.device_revoked;
+    const { error } = await supabase.rpc('admin_update_employee', args);
+    if (error) err(error); else toast('Data karyawan diperbarui', 'ok');
+    load();
+  };
   const rm = (p: any) => ask('Hapus permanen ' + p.full_name + '?', 'Hanya berhasil jika belum ada riwayat. Kalau karyawan berhenti bekerja, matikan saja tombol "Akun aktif".', async () => { const { error } = await supabase.functions.invoke('delete-employee', { body: { id: p.id } }); if (error) notify('Tidak bisa dihapus', 'Karyawan sudah punya riwayat. Matikan saja tombol "Akun aktif".'); load(); }, 'Hapus');
   return (<>
     <Card><H t="Tambah karyawan" /><In label="Username" value={f.username} onChangeText={v => setF({ ...f, username: v })} /><In label="Nama lengkap" autoCapitalize="words" value={f.full_name} onChangeText={v => setF({ ...f, full_name: v })} />
@@ -95,25 +105,84 @@ function Panjar() {
     <Card><H t="Saldo panjar" />{pf.map(p => <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>{p.full_name}</Text><Text style={{ fontWeight: '700' }}>{rp(bal[p.id] ?? 0)}</Text></View>)}</Card></>);
 }
 function Izin() {
-  const [l, load] = useList('leave_requests', '*, profiles(full_name,unit)'); const [rej, setRej] = useState<any>(null);
+  const [l, load] = useList('leave_requests', '*, profiles(full_name,unit)');
+  const [rej, setRej] = useState<any>(null);
+  const [role, setRole] = useState('');
   const TYPE: any = { IZIN: 'Izin', SAKIT: 'Sakit', PULANG_AWAL: 'Pulang lebih awal', CUTI: 'Cuti' };
-  async function decide(r: any, ok: boolean, reason?: string) {
-    const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await supabase.from('leave_requests').update({ status: ok ? 'DISETUJUI' : 'DITOLAK', reject_reason: ok ? null : reason, decided_at: new Date().toISOString(), decided_by: user!.id }).eq('id', r.id);
-    if (error) return;
-    // disetujui: tercatat sesuai jenis (izin / sakit / pulang awal). ditolak: dihitung ALFA beserta alasannya
-    await supabase.from('day_status').upsert({ user_id: r.user_id, work_date: r.day, status: ok ? r.type : 'ALFA', note: ok ? r.reason : `Pengajuan ${TYPE[r.type].toLowerCase()} ditolak: ${reason}`, set_by: user!.id });
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from('profiles').select('role').eq('id', user.id).single();
+      setRole(data?.role ?? '');
+    })();
+  }, []);
+
+  async function act(r: any, action: string, note?: string) {
+    let error: any = null;
+    if (role === 'unit_head') {
+      ({ error } = await supabase.rpc('head_recommend_leave', {
+        p_leave_request_id: r.id, p_recommendation: action, p_note: note ?? null
+      }));
+    } else if (role === 'admin') {
+      ({ error } = await supabase.rpc('admin_verify_leave', {
+        p_leave_request_id: r.id, p_note: note ?? null
+      }));
+    } else if (role === 'manager') {
+      ({ error } = await supabase.rpc('manager_decide_leave', {
+        p_leave_request_id: r.id, p_decision: action, p_note: note ?? null
+      }));
+    }
+    if (error) return err(error);
+    toast('Tahapan pengajuan berhasil diproses', 'ok');
     load();
   }
-  return (<>{!l.length && <Text>Belum ada pengajuan.</Text>}
-    {l.map(r => <Card key={r.id}><Text style={{ fontWeight: '800' }}>{r.profiles?.full_name} · {r.profiles?.unit}</Text>
-      <Text>{TYPE[r.type]} · tanggal {r.day}</Text><Text style={{ color: C.mut }}>Alasan: {r.reason}</Text>{!!r.attachment_path && <SignedImg bucket="attachments" path={r.attachment_path} size={120} />}
-      <Text style={{ fontWeight: '700', color: r.status === 'DITOLAK' ? C.red : r.status === 'DISETUJUI' ? C.ok : '#8A5300' }}>{r.status === 'MENUNGGU' ? 'MENUNGGU KEPUTUSAN' : r.status}</Text>
-      {r.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {r.reject_reason}</Text>}
-      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn t="Setujui" onPress={() => decide(r, true)} /></View><View style={{ flex: 1 }}><Btn red t="Tolak" onPress={() => setRej(r)} /></View></View>
-      <Text style={{ color: C.mut }}>Yang ditolak dihitung alfa. Keputusan masih bisa diubah, misalnya saat penutupan akhir bulan.</Text></Card>)}
-    {rej && <Ask title="Alasan penolakan" fields={[{ k: 'r', label: 'Tulis alasan (wajib, terlihat oleh karyawan)' }]} onClose={() => setRej(null)}
-      onOk={v => { if (!v.r.trim()) return toast('Alasan penolakan wajib diisi', 'err'); decide(rej, false, v.r.trim()); setRej(null); }} />}</>);
+
+  const visible = l.filter(r =>
+    (role === 'unit_head' && r.workflow_status === 'PENDING_HEAD') ||
+    (role === 'admin' && r.workflow_status === 'PENDING_ADMIN') ||
+    (role === 'manager' && r.workflow_status === 'PENDING_MANAGER') ||
+    ['APPROVED','REJECTED'].includes(r.workflow_status)
+  );
+
+  return (<>
+    <Card><H t="Alur persetujuan pengajuan" />
+      <Text style={{ color: C.mut }}>Kepala unit hanya memberi rekomendasi. Admin memeriksa dan meneruskan. Manager memberikan keputusan akhir.</Text>
+      <Text style={{ color: C.mut }}>Peran akun saat ini: {role || 'memuat…'}</Text>
+      <Btn soft t="Muat ulang" onPress={load} />
+    </Card>
+    {!visible.length && <Text>Belum ada pengajuan pada tahap ini.</Text>}
+    {visible.map(r => <Card key={r.id}>
+      <Text style={{ fontWeight: '800' }}>{r.profiles?.full_name} · {r.profiles?.unit}</Text>
+      <Text>{TYPE[r.type] ?? r.type} · tanggal {r.day}</Text>
+      <Text style={{ color: C.mut }}>Alasan: {r.reason}</Text>
+      {!!r.attachment_path && <SignedImg bucket="attachments" path={r.attachment_path} size={120} />}
+      <Text style={{ fontWeight: '700' }}>Tahap: {r.workflow_status} · Status: {r.status}</Text>
+      {r.workflow_status === 'REJECTED' && !!r.reject_reason && <Text style={{ color: C.red }}>Alasan penolakan: {r.reject_reason}</Text>}
+      {role === 'unit_head' && r.workflow_status === 'PENDING_HEAD' && <>
+        <Text style={{ color: C.mut }}>Pilih rekomendasi kepala unit (bukan keputusan akhir).</Text>
+        <Btn t="Rekomendasikan mendukung" onPress={() => act(r,'SUPPORT')} />
+        <Btn soft t="Tidak mendukung" onPress={() => act(r,'NOT_SUPPORT')} />
+        <Btn soft t="Lewati rekomendasi" onPress={() => act(r,'SKIP')} />
+      </>}
+      {role === 'admin' && r.workflow_status === 'PENDING_ADMIN' &&
+        <Btn t="Verifikasi & teruskan ke manager" onPress={() => act(r,'VERIFY')} />}
+      {role === 'manager' && r.workflow_status === 'PENDING_MANAGER' && <>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}><Btn t="Setujui" onPress={() => act(r,'APPROVE')} /></View>
+          <View style={{ flex: 1 }}><Btn red t="Tolak" onPress={() => setRej(r)} /></View>
+        </View>
+      </>}
+      {['APPROVED','REJECTED'].includes(r.workflow_status) &&
+        <Text style={{ color: r.workflow_status === 'APPROVED' ? C.ok : C.red }}>Keputusan akhir: {r.workflow_status}</Text>}
+    </Card>)}
+    {rej && <Ask title="Alasan penolakan" fields={[{ k: 'r', label: 'Tulis alasan penolakan (wajib)' }]}
+      onClose={() => setRej(null)}
+      onOk={v => {
+        if (!v.r.trim()) return toast('Alasan penolakan wajib diisi', 'err');
+        const target = rej; setRej(null); act(target,'REJECT',v.r.trim());
+      }} />}
+  </>);
 }
 function Laporan() {
   const [u, setU] = useState('ALL'); const [a, setA] = useState(today().slice(0, 8) + '01'); const [b, setB] = useState(today()); const [busy, setBusy] = useState(false);
