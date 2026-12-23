@@ -15,10 +15,12 @@ const err = (e: any) => toast('Gagal: ' + friendly(String(e?.message ?? e)), 'er
 const MAIN = [{ k: 'Ringkasan', icon: '📊', label: 'Ringkasan' }, { k: 'Karyawan', icon: '👥', label: 'Karyawan' }, { k: 'Izin', icon: '✉️', label: 'Izin' }, { k: 'Laporan', icon: '📄', label: 'Laporan' }, { k: '__more', icon: '⋯', label: 'Lainnya' }];
 const MORE = [['Periode', '🗓️'], ['Kalender', '🎌'], ['Panjar', '💰'], ['Denda', '🧾'], ['Cuti', '🏖️'], ['Surat', '⚠️'], ['Koreksi', '🛠️'], ['Permohonan Koreksi', '🧾'], ['Pengumuman', '📢'], ['Perangkat', '📱'], ['Lokasi', '📍'], ['Pengaturan', '⚙️']];
 export default function Admin() {
-  const [t, setT] = useState('Ringkasan'); const [more, setMore] = useState(false);
+  const [t, setT] = useState('Ringkasan'); const [more, setMore] = useState(false); const [role, setRole] = useState('');
+  useEffect(() => { (async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) return; const { data } = await supabase.from('profiles').select('role').eq('id', user.id).single(); setRole(data?.role ?? ''); })(); }, []);
+  const menu = role === 'admin' ? MORE.filter(([k]) => ['Koreksi','Permohonan Koreksi','Pengumuman','Perangkat'].includes(k)) : MORE;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <Hero name="Super Admin" sub={`Semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
+      <Hero name={role === 'manager' ? "Manager" : "Admin"} sub={`Semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 130 }}>
         {t === 'Ringkasan' && <Ringkasan />}{t === 'Karyawan' && <Karyawan />}{t === 'Izin' && <Izin />}{t === 'Laporan' && <Laporan />}
         {t === 'Periode' && <Periode />}{t === 'Kalender' && <Kalender />}{t === 'Panjar' && <Panjar />}{t === 'Denda' && <Denda />}{t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat />}
@@ -29,7 +31,7 @@ export default function Admin() {
         <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={() => setMore(false)}>
           <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, gap: 10 }}>
             <H t="Menu lainnya" />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{MORE.map(([k, ic]) => <Pressable key={k} onPress={() => { setT(k); setMore(false); }} style={{ width: '30%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 18, padding: 14, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{menu.map(([k, ic]) => <Pressable key={k} onPress={() => { setT(k); setMore(false); }} style={{ width: '30%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 18, padding: 14, alignItems: 'center' }}>
               <Text style={{ fontSize: 26 }}>{ic}</Text><Text style={{ color: C.pri, fontWeight: '700', fontSize: 12 }}>{k}</Text></Pressable>)}</View>
             <Btn soft t="Tutup" onPress={() => setMore(false)} /></View></Pressable></Modal>
     </View>);
