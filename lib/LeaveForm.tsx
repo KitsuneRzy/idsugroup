@@ -37,7 +37,7 @@ export default function LeaveForm({ kind, onClose, onDone }: { kind: 'izin' | 's
         <In label="Tanggal mulai (YYYY-MM-DD)" value={day} onChangeText={setDay} /><In label="Sampai tanggal (kosongkan jika 1 hari)" value={to} onChangeText={setTo} />
         <In label="Alasan (wajib)" value={reason} onChangeText={setReason} multiline />
         {kind !== 'cuti' && <View style={{ gap: 8 }}>
-          <Text style={{ fontWeight: '700' }}>Lampiran foto (tidak wajib)</Text>
+          <Text style={{ fontWeight: '700' }}>Lampiran foto</Text>
           <Text style={{ color: C.mut }}>Melampirkan foto membantu pengajuan lebih mudah disetujui. {HINT[kind]}</Text>
           {img && <Image source={{ uri: img }} style={{ width: '100%', height: 180, borderRadius: 16 }} resizeMode="cover" />}
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn soft t="📷 Kamera" onPress={() => pick(true)} /></View><View style={{ flex: 1 }}><Btn soft t="🖼️ Galeri" onPress={() => pick(false)} /></View></View>
