@@ -40,7 +40,9 @@ function useList(table: string, sel = '*', order = 'created_at') {
   useEffect(() => { load(); }, [load]); return [l, load] as const;
 }
 function Karyawan() {
-  const [l, load] = useList('profiles', '*', 'full_name'); const [f, setF] = useState({ username: '', full_name: '', unit: 'BIRUNI', is_head: false });
+  const [l, load] = useList('profiles', '*', 'full_name'); const [f, setF] = useState({ username: '', full_name: '', unit: 'BIRUNI', is_head: false, role: 'employee' });
+  const [actorRole, setActorRole] = useState('');
+  useEffect(() => { (async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) return; const { data } = await supabase.from('profiles').select('role').eq('id',user.id).single(); setActorRole(data?.role ?? ''); })(); }, []);
   const [unitAccess, setUnitAccess] = useState<Record<string, string[]>>({});
   const loadAccess = useCallback(async () => {
     const { data } = await supabase.from('user_unit_access').select('user_id,unit_code');
@@ -77,8 +79,8 @@ function Karyawan() {
   return (<>
     <Card><H t="Tambah karyawan" /><In label="Username" value={f.username} onChangeText={v => setF({ ...f, username: v })} /><In label="Nama lengkap" autoCapitalize="words" value={f.full_name} onChangeText={v => setF({ ...f, full_name: v })} />
       <Chips opts={UNITS} v={f.unit} set={u => setF({ ...f, unit: u })} />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Kepala unit</Text><Switch value={f.is_head} onValueChange={v => setF({ ...f, is_head: v })} /></View>
-      <Btn t="Simpan karyawan" onPress={async () => { if (!f.username.trim() || !f.full_name.trim()) return notify('Lengkapi dulu', 'Username dan nama lengkap wajib diisi.'); const { error } = await supabase.functions.invoke('create-employee', { body: f }); if (error) { let m = error.message; try { const j = await (error as any).context.json(); m = j.error ?? m; } catch {} if ((error as any).name === 'FunctionsFetchError') toast('Koneksi ke fungsi gagal. Pastikan fungsi create-employee sudah dipasang dan internet aktif.', 'err'); return; } setF({ ...f, username: '', full_name: '' }); load(); }} /></Card>
+      {actorRole === 'manager' ? <Chips opts={['employee','unit_head','admin','manager']} v={f.role} set={role => setF({ ...f, role, is_head: role === 'unit_head' })} /> : <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Kepala unit</Text><Switch value={f.is_head} onValueChange={v => setF({ ...f, is_head: v, role: v ? 'unit_head' : 'employee' })} /></View>}
+      <Btn t="Simpan karyawan" onPress={async () => { if (!f.username.trim() || !f.full_name.trim()) return notify('Lengkapi dulu', 'Username dan nama lengkap wajib diisi.'); const payload = { ...f, role: actorRole === 'manager' ? f.role : (f.is_head ? 'unit_head' : 'employee') }; const { error } = await supabase.functions.invoke('create-employee', { body: payload }); if (error) { let m = error.message; try { const j = await (error as any).context.json(); m = j.error ?? m; } catch {} if ((error as any).name === 'FunctionsFetchError') toast('Koneksi ke fungsi gagal. Pastikan fungsi create-employee sudah dipasang dan internet aktif.', 'err'); return; } setF({ ...f, username: '', full_name: '' }); load(); }} /></Card>
     {l.map(p => <Card key={p.id}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar path={p.avatar_path} name={p.full_name} /><Text style={{ fontWeight: '700', flex: 1 }}>{p.full_name} · {p.unit}{p.is_head ? ' · Kepala' : ''}{p.active ? '' : ' · NONAKTIF'}</Text></View>
       {p.is_head ? <View style={{ gap: 6 }}>
         <Text style={{ color: C.mut, fontWeight: '700' }}>Penugasan unit kepala unit (bisa lebih dari satu)</Text>
