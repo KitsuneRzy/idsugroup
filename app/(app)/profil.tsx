@@ -6,12 +6,13 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { supabase } from '../../lib/supabase';
 import { EmpIsland } from '../../lib/Nav';
 import { Avatar, avatarUrl } from '../../lib/media';
-import { Btn, Card, C, H, Hero, toast } from '../../lib/ui';
+import { Btn, Card, C, H, Hero, In, toast } from '../../lib/ui';
 export default function Profil() {
   const router = useRouter(); const [me, setMe] = useState<any>(null); const [busy, setBusy] = useState(false); const [hasPassword, setHasPassword] = useState(false); const [pw, setPw] = useState({ next: '', confirm: '' }); const [pwBusy, setPwBusy] = useState(false);
   const load = async () => { const { data: { user } } = await supabase.auth.getUser(); if (!user) return; const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single(); setMe(data); setHasPassword((user.identities ?? []).some((x: any) => x.provider === 'email') || (user.app_metadata?.providers ?? []).includes('email')); };
   useEffect(() => { load(); }, []);
-  async function savePassword() { const next = pw.next; if (next.length < 6) return toast('Password minimal 6 karakter', 'err'); if (next !== pw.confirm) return toast('Konfirmasi password tidak sama', 'err'); setPwBusy(true); try { const { error } = await supabase.auth.updateUser({ password: next }); if (error) return toast('Gagal mengubah password: ' + error.message, 'err'); setPw({ next: '', confirm: '' }); toast('Password berhasil diperbarui', 'ok'); } finally { setPwBusy(false); } }\n  async function change(cam: boolean) {
+  async function savePassword() { const next = pw.next; if (next.length < 6) return toast('Password minimal 6 karakter', 'err'); if (next !== pw.confirm) return toast('Konfirmasi password tidak sama', 'err'); setPwBusy(true); try { const { error } = await supabase.auth.updateUser({ password: next }); if (error) return toast('Gagal mengubah password: ' + error.message, 'err'); setPw({ next: '', confirm: '' }); toast('Password berhasil diperbarui', 'ok'); } finally { setPwBusy(false); } }
+  async function change(cam: boolean) {
     const p = cam ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!p.granted) return toast('Izin kamera/galeri diperlukan', 'err');
     const r = cam ? await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [1, 1], quality: 0.8 }) : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
