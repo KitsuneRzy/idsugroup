@@ -309,6 +309,7 @@ function KoreksiWorkflow() {
     {visible.map(r => <Card key={r.id}>
       <Text style={{ fontWeight: '800' }}>{r.profiles?.full_name} · {r.unit_code}</Text>
       <Text>Absensi sumber #{r.attendance_id} · {r.submitted_at?.slice(0,10)}</Text>
+      <Text>Alasan: {r.request_note}</Text>
       <Text style={{ color: C.mut }}>Data awal: {JSON.stringify(r.original_snapshot)}</Text>
       <Text style={{ color: C.mut }}>Usulan: {JSON.stringify(r.proposed_snapshot)}</Text>
       <Text style={{ fontWeight: '700' }}>Tahap: {r.workflow_status}</Text>
