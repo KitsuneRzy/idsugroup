@@ -22,7 +22,7 @@ export default function KepalaUnit() {
       supabase.from('profiles').select('full_name,role').eq('id', user.id).single(),
       supabase.from('user_unit_access').select('unit_code').eq('user_id', user.id),
       supabase.from('leave_requests').select('id,user_id,day,type,reason,attachment_path,workflow_status,created_at,profiles(full_name,unit)').eq('workflow_status','PENDING_HEAD').order('created_at',{ascending:false}),
-      supabase.from('attendance_correction_requests').select('id,user_id,unit_code,attendance_id,original_snapshot,proposed_snapshot,workflow_status,submitted_at,profiles(full_name,unit)').eq('workflow_status','PENDING_HEAD').order('submitted_at',{ascending:false})
+      supabase.from('attendance_correction_requests').select('id,user_id,unit_code,attendance_id,original_snapshot,proposed_snapshot,request_note,workflow_status,submitted_at,profiles(full_name,unit)').eq('workflow_status','PENDING_HEAD').order('submitted_at',{ascending:false})
     ]);
     setMe(profile);
     setUnits((access ?? []).map((x: any) => x.unit_code));
@@ -88,6 +88,7 @@ export default function KepalaUnit() {
       {corrections.map(r => <Card key={'c'+r.id}>
         <Text style={{ fontWeight: '800' }}>{r.profiles?.full_name} · {r.unit_code}</Text>
         <Text>Absensi #{r.attendance_id}</Text>
+        <Text>Alasan: {r.request_note}</Text>
         <Text style={{ color: C.mut }}>Data usulan: {JSON.stringify(r.proposed_snapshot)}</Text>
         <View style={{ gap: 8 }}>
           <Btn disabled={busy} t="Rekomendasikan mendukung" onPress={() => forwardCorrection(r.id,'SUPPORT')} />
