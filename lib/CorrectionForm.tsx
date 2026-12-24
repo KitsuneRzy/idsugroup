@@ -45,7 +45,7 @@ export default function CorrectionForm({ role, onClose, onDone }: {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (role !== 'KARYAWAN') return;
+    if (role === 'MANAGER') return;
     supabase.from('attendance')
       .select('id,work_date,kind,captured_at,photo_path,lat,lng,in_radius,reason,allowance,overtime_hours')
       .order('work_date', { ascending: false })
@@ -77,7 +77,7 @@ export default function CorrectionForm({ role, onClose, onDone }: {
   }
 
   async function submit() {
-    if (role !== 'KARYAWAN') return toast('Pengajuan koreksi hanya dapat dibuat oleh pemilik absensi', 'err');
+    if (role === 'MANAGER') return toast('Manager tidak memiliki alur absensi karyawan', 'err');
     if (!selected) return toast('Pilih catatan absensi yang akan dikoreksi', 'err');
     if (!workDate.trim() || !workTime.trim() || !reason.trim()) return toast('Tanggal, jam, dan alasan wajib diisi', 'err');
 
