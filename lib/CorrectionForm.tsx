@@ -46,8 +46,11 @@ export default function CorrectionForm({ role, onClose, onDone }: {
 
   useEffect(() => {
     if (role === 'MANAGER') return;
-    supabase.from('attendance')
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return;
+      supabase.from('attendance')
       .select('id,work_date,kind,captured_at,photo_path,lat,lng,in_radius,reason,allowance,overtime_hours')
+      .eq('user_id', user.id)
       .order('work_date', { ascending: false })
       .limit(45)
       .then(({ data, error }) => {
@@ -62,6 +65,7 @@ export default function CorrectionForm({ role, onClose, onDone }: {
           setKind(first.kind);
         }
       });
+    });
   }, [role]);
 
   const selected = useMemo(() => rows.find(x => String(x.id) === selectedId), [rows, selectedId]);
