@@ -26,6 +26,7 @@ export default function Tim() {
     if (!user) return;
     const { data: m, error: meError } = await supabase.from('profiles').select('*').eq('id', user.id).single();
     if (meError || !m) return;
+    if (m.role !== 'unit_head') { router.replace('/(app)/absen'); return; }
     setMe(m);
 
     const { data: access, error: accessError } = await supabase
