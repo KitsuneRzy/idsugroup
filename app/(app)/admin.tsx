@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { View, Text, ScrollView, Switch, Alert, Pressable, Modal, Image, Share } from 'react-native';
 import * as Location from 'expo-location';
 import * as Print from 'expo-print';
@@ -17,8 +18,9 @@ const TABS = ['Ringkasan', 'Karyawan', 'Periode', 'Kalender', 'Panjar', 'Izin', 
 const err = (e: any) => toast('Gagal: ' + friendly(String(e?.message ?? e)), 'err');
 
 const MAIN = [{ k: 'Ringkasan', icon: '📊', label: 'Ringkasan' }, { k: 'Pengajuan', icon: '✅', label: 'Pengajuan' }, { k: 'Karyawan', icon: '👥', label: 'Karyawan' }, { k: 'Laporan', icon: '📄', label: 'Laporan' }, { k: '__more', icon: '⋯', label: 'Lainnya' }];
-const MORE = [['Periode', '🗓️'], ['Kalender', '🎌'], ['Panjar', '💰'], ['Denda', '🧾'], ['Cuti', '🏖️'], ['Surat', '⚠️'], ['Koreksi', '🛠️'], ['Pengumuman', '📢'], ['Perangkat', '📱'], ['Lokasi', '📍'], ['Pengaturan', '⚙️'], ['Aktivitas', '🕘'], ['Profil', '👤']];
+const MORE = [['Absensi saya', '🕘'], ['Periode', '🗓️'], ['Kalender', '🎌'], ['Panjar', '💰'], ['Denda', '🧾'], ['Cuti', '🏖️'], ['Surat', '⚠️'], ['Koreksi', '🛠️'], ['Pengumuman', '📢'], ['Perangkat', '📱'], ['Lokasi', '📍'], ['Pengaturan', '⚙️'], ['Aktivitas', '📋'], ['Profil', '👤']];
 export default function Admin() {
+  const router = useRouter();
   const [t, setT] = useState('Ringkasan'); const [more, setMore] = useState(false); const [me, setMe] = useState<any>(null);
   useEffect(() => { supabase.auth.getUser().then(async ({ data: { user } }) => { const { data } = await supabase.from('profiles').select('*').eq('id', user!.id).single(); setMe(data); }); }, []);
   const role = toUiRole(me?.role ?? 'admin');
@@ -38,7 +40,7 @@ export default function Admin() {
         <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={() => setMore(false)}>
           <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, gap: 10 }}>
             <H t="Menu lainnya" />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{menu.map(([k, ic]) => <Pressable key={k} onPress={() => { setT(k); setMore(false); }} style={{ width: '30%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 18, padding: 14, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{menu.map(([k, ic]) => <Pressable key={k} onPress={() => { setMore(false); if (k === 'Absensi saya') router.replace('/(app)/absen'); else setT(k); }} style={{ width: '30%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 18, padding: 14, alignItems: 'center' }}>
               <Text style={{ fontSize: 26 }}>{ic}</Text><Text style={{ color: C.pri, fontWeight: '700', fontSize: 12 }}>{k}</Text></Pressable>)}</View>
             <Btn soft t="Tutup" onPress={() => setMore(false)} /></View></Pressable></Modal>
     </View>);
