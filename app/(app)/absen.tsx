@@ -46,8 +46,8 @@ export default function Absen() {
     const { data: w } = await supabase.from('warning_letters').select('*').eq('user_id', user!.id).order('issued_at', { ascending: false }).limit(1).maybeSingle(); setSp(w);
   }, []);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (me?.is_admin) router.replace('/(app)/admin'); }, [me]);
-  useEffect(() => { if (me && !me.is_admin) scheduleReminder(me.unit); }, [me?.unit]);
+  useEffect(() => { if (me?.role === 'admin' || me?.role === 'manager') router.replace('/(app)/admin'); }, [me]);
+  useEffect(() => { if (me && me.role !== 'manager') scheduleReminder(me.unit); }, [me?.unit, me?.role]);
   if (!me) return <ActivityIndicator style={{ flex: 1 }} />;
 
   const dw = wib().getUTCDay();
