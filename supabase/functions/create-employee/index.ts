@@ -17,56 +17,65 @@ Deno.serve(async (req) => {
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     if (!url || !serviceKey) return json({ error: 'Konfigurasi server belum lengkap' }, 500);
 
-    const authHeader = req.headers.get('Authorization') ?? '';
-    const token = authHeader.replace(/^Bearer\s+/i, '');
+    const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     if (!token) return json({ error: 'Sesi login diperlukan' }, 401);
 
-    const adminClient = createClient(url, serviceKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-    const { data: authData, error: authError } = await adminClient.auth.getUser(token);
+    const sb = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const { data: authData, error: authError } = await sb.auth.getUser(token);
     if (authError || !authData.user) return json({ error: 'Sesi login tidak valid' }, 401);
 
     const actorId = authData.user.id;
-    const { data: actor, error: actorError } = await adminClient
-      .from('profiles').select('role, active, device_revoked').eq('id', actorId).maybeSingle();
-
+    const { data: actor, error: actorError } = await sb.from('profiles')
+      .select('role,active,device_revoked').eq('id', actorId).maybeSingle();
     if (actorError || !actor || actor.role !== 'admin' || actor.active !== true || actor.device_revoked === true) {
-      return json({ error: 'Hanya admin aktif yang dapat membuat akun karyawan' }, 403);
+      return json({ error: 'Hanya admin aktif yang dapat membuat akun' }, 403);
     }
 
     const body = await req.json();
     const username = String(body.username ?? '').trim().toLowerCase();
     const fullName = String(body.full_name ?? '').trim();
-    const rawRole = String(body.role ?? 'employee').trim();
+    const rawRole = String(body.role ?? 'employee').trim().toLowerCase();
     const roleMap: Record<string, string> = {
       employee: 'employee', karyawan: 'employee',
       unit_head: 'unit_head', kepala_unit: 'unit_head',
+      admin: 'admin', manager: 'manager',
     };
-    const role = roleMap[rawRole.toLowerCase()];
+    const role = roleMap[rawRole];
+
     if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
       return json({ error: 'Username harus 3–32 karakter: huruf kecil, angka, titik, garis bawah, atau tanda hubung' }, 400);
     }
     if (!fullName) return json({ error: 'Nama lengkap wajib diisi' }, 400);
-    if (!role) return json({ error: 'Admin hanya dapat membuat akun employee atau unit_head' }, 400);
+    if (!role) return json({ error: 'Tingkat akun tidak valid' }, 400);
 
-    const unitInput = Array.isArray(body.unit_codes) ? body.unit_codes : [body.unit];
-    const unitCodes = [...new Set(unitInput.map((v: unknown) => String(v ?? '').trim().toUpperCase()).filter(Boolean))];
-    if (unitCodes.length === 0 || unitCodes.length !== unitInput.filter((v: unknown) => String(v ?? '').trim()).length) {
-      return json({ error: 'Pilih minimal satu unit dan pastikan tidak ada unit duplikat/kosong' }, 400);
+    let unitCodes: string[];
+    if (role === 'manager') {
+      unitCodes = ['MANAGER'];
+    } else {
+      const input = Array.isArray(body.unit_codes) ? body.unit_codes : [body.unit ?? (role === 'admin' ? 'BIRUNI' : '')];
+      unitCodes = [...new Set(input.map((v: unknown) => String(v ?? '').trim().toUpperCase()).filter(Boolean))];
+      if (!unitCodes.length || unitCodes.length !== input.filter((v: unknown) => String(v ?? '').trim()).length) {
+        return json({ error: 'Pilih minimal satu unit dan pastikan tidak ada unit duplikat/kosong' }, 400);
+      }
+      if (unitCodes.includes('MANAGER')) return json({ error: 'Unit MANAGER hanya untuk akun manager' }, 400);
     }
-    if (unitCodes.includes('MANAGER')) return json({ error: 'Unit MANAGER hanya untuk akun manager' }, 400);
 
-    const { data: units, error: unitsError } = await adminClient
-      .from('units').select('code').in('code', unitCodes).eq('active', true);
+    const { data: units, error: unitsError } = await sb.from('units')
+      .select('code').in('code', unitCodes).eq('active', true);
     if (unitsError) return json({ error: unitsError.message }, 400);
     if ((units ?? []).length !== unitCodes.length) return json({ error: 'Ada unit yang tidak ditemukan atau tidak aktif' }, 400);
 
-    const initialPassword = Deno.env.get('APP_KEY') ?? '';
-    if (!initialPassword) return json({ error: 'APP_KEY belum diatur pada Edge Function Secrets' }, 500);
+    let initialPassword = '';
+    if (role === 'admin' || role === 'manager') {
+      initialPassword = String(body.password ?? '');
+      if (initialPassword.length < 6) return json({ error: 'Password akun admin/manager minimal 6 karakter' }, 400);
+    } else {
+      initialPassword = Deno.env.get('APP_KEY') ?? '';
+      if (!initialPassword) return json({ error: 'APP_KEY belum diatur pada Edge Function Secrets' }, 500);
+    }
 
     const email = `${username}@idsu.local`;
-    const { data: created, error: createError } = await adminClient.auth.admin.createUser({
+    const { data: created, error: createError } = await sb.auth.admin.createUser({
       email,
       password: initialPassword,
       email_confirm: true,
@@ -75,7 +84,7 @@ Deno.serve(async (req) => {
     if (createError || !created.user) return json({ error: createError?.message ?? 'Gagal membuat akun autentikasi' }, 400);
 
     const primaryUnit = unitCodes[0];
-    const { error: profileError } = await adminClient.from('profiles').insert({
+    const { error: profileError } = await sb.from('profiles').insert({
       id: created.user.id,
       username,
       full_name: fullName,
@@ -86,20 +95,22 @@ Deno.serve(async (req) => {
       device_revoked: false,
     });
     if (profileError) {
-      await adminClient.auth.admin.deleteUser(created.user.id);
+      await sb.auth.admin.deleteUser(created.user.id);
       return json({ error: profileError.message }, 400);
     }
 
-    const accessRows = unitCodes.map((unit_code: string, index: number) => ({
-      user_id: created.user!.id,
-      unit_code,
-      is_primary: index === 0,
-      assigned_by: actorId,
-    }));
-    const { error: accessError } = await adminClient.from('user_unit_access').insert(accessRows);
-    if (accessError) {
-      await adminClient.auth.admin.deleteUser(created.user.id);
-      return json({ error: accessError.message }, 400);
+    if (role === 'employee' || role === 'unit_head') {
+      const accessRows = unitCodes.map((unit_code: string, index: number) => ({
+        user_id: created.user!.id,
+        unit_code,
+        is_primary: index === 0,
+        assigned_by: actorId,
+      }));
+      const { error: accessError } = await sb.from('user_unit_access').insert(accessRows);
+      if (accessError) {
+        await sb.auth.admin.deleteUser(created.user.id);
+        return json({ error: accessError.message }, 400);
+      }
     }
 
     return json({ ok: true, user_id: created.user.id, username, role, unit_codes: unitCodes });
