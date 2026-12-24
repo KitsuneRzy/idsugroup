@@ -90,7 +90,7 @@ export default function Absen() {
       <Hero bleed={20} avatarUri={avatarUrl(me.avatar_path)} name={me.full_name} sub={me.unit + (me.is_head ? ' · Kepala unit' : '')} clock={wib().toISOString().slice(11, 16).replace(':', '.')} onOut={() => supabase.auth.signOut()} />
       <Ann />
       <Reveal>
-      {sp && sp.work_date === today() && <View style={s.sp}><Text style={s.spt}>⚠️ SURAT PERINGATAN SP-{sp.level} DITERBITKAN</Text><Text style={{ color: '#fff' }}>Anda terlambat setelah semua allowance habis. Hubungi Super Admin.</Text></View>}
+      {sp && sp.work_date === today() && <View style={s.sp}><Text style={s.spt}>⚠️ SURAT PERINGATAN SP-{sp.level} DITERBITKAN</Text><Text style={{ color: '#fff' }}>Anda terlambat setelah semua allowance habis. Hubungi Admin.</Text></View>}
       {warnHard && <View style={s.sp}><Text style={s.spt}>⚠️ PERINGATAN KERAS</Text><Text style={{ color: '#fff' }}>Seluruh allowance keterlambatan Anda sudah HABIS. Jika masih terlambat, Anda akan diberikan SURAT PERINGATAN.</Text></View>}
       {qt && quota && <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <Text style={s.chip}>Allowance {me.unit === 'BIRUNI' ? '09.10' : '08.10'}: sisa {left1}/{qt[0]}</Text><Text style={s.chip}>Allowance {me.unit === 'BIRUNI' ? '09.30' : '08.30'}: sisa {left2}/{qt[1]}</Text></View>}
