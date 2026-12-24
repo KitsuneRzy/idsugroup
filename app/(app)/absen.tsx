@@ -11,6 +11,7 @@ import CorrectionForm from '../../lib/CorrectionForm';
 import { avatarUrl } from '../../lib/media';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { EmpIsland } from '../../lib/Nav';
+import { toUiRole } from '../../lib/session';
 import Ann from '../../lib/Ann';
 import { unlock } from '../../lib/auth';
 import { scheduleReminder } from '../../lib/reminder';
@@ -46,7 +47,7 @@ export default function Absen() {
     const { data: w } = await supabase.from('warning_letters').select('*').eq('user_id', user!.id).order('issued_at', { ascending: false }).limit(1).maybeSingle(); setSp(w);
   }, []);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (me?.role === 'admin' || me?.role === 'manager') router.replace('/(app)/admin'); }, [me]);
+  useEffect(() => { if (me?.role === 'manager') router.replace('/(app)/admin'); }, [me]);
   useEffect(() => { if (me && me.role !== 'manager') scheduleReminder(me.unit); }, [me?.unit, me?.role]);
   if (!me) return <ActivityIndicator style={{ flex: 1 }} />;
 
@@ -138,7 +139,7 @@ export default function Absen() {
       <Modal visible={more} transparent animationType="fade"><View style={s.ov}><View style={s.sheet}>
         <Btn soft t="Ajukan izin" onPress={() => { setMore(false); setAsk('izin'); }} />{me.unit === 'BIRUNI' && <Btn soft t="Ajukan cuti" onPress={() => { setMore(false); setAsk('cuti'); }} />}<Btn soft t="Ajukan sakit" onPress={() => { setMore(false); setAsk('sakit'); }} />
         <Btn soft t="Ajukan pulang lebih awal" onPress={() => { setMore(false); setAsk('awal'); }} /><Btn soft t="Ajukan koreksi absensi" onPress={() => { setMore(false); setCorr(true); }} /><Btn t="Tutup" onPress={() => setMore(false)} /></View></View></Modal>
-      {corr && <CorrectionForm role={me.role} targets={[{ id: me.id, name: me.full_name }]} onClose={() => setCorr(false)} onDone={() => { setCorr(false); load(); }} />}
+      {corr && <CorrectionForm role={toUiRole(me.role)} targets={[{ id: me.id, name: me.full_name }]} onClose={() => setCorr(false)} onDone={() => { setCorr(false); load(); }} />}
       {ask && <LeaveForm kind={ask} onClose={() => setAsk(null)} onDone={() => { setAsk(null); load(); }} />}
     </ScrollView>
       <EmpIsland active="absen" />
