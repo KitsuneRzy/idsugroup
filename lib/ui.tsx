@@ -55,7 +55,7 @@ function Drift() {
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -50, bottom: -70, width: 150, height: 150, borderRadius: 75, backgroundColor: '#ffffff12' }, mv(30, -18)]} /></>);
 }
 // Angka yang menghitung naik, kartu KPI, kerangka pemuatan, dan bilah progres beranimasi
-export function CountUp({ to, style, duration = 1800 }: any) {
+export function CountUp({ to, style, duration = 900 }: any) {
   const a = useRef(new Animated.Value(0)).current; const [v, setV] = useState(0);
   useEffect(() => { a.setValue(0); const id = a.addListener(({ value }) => setV(Math.round(value))); Animated.timing(a, { toValue: Number(to) || 0, duration, useNativeDriver: false }).start(); return () => a.removeListener(id); }, [to]);
   return <Text style={style}>{v}</Text>;
@@ -63,23 +63,23 @@ export function CountUp({ to, style, duration = 1800 }: any) {
 export function Kpi({ n, label, color, delay = 0 }: any) { return <Card delay={delay}><CountUp to={n} style={{ fontSize: 32, fontWeight: '800', color }} /><Text style={{ color: C.mut, fontSize: 12 }}>{label}</Text></Card>; }
 export function Skeleton({ h = 70 }: { h?: number }) {
   const a = useRef(new Animated.Value(0.4)).current;
-  useEffect(() => { const l = Animated.loop(Animated.sequence([Animated.timing(a, { toValue: 1, duration: 1200, useNativeDriver: true }), Animated.timing(a, { toValue: 0.4, duration: 1200, useNativeDriver: true })])); l.start(); return () => l.stop(); }, []);
+  useEffect(() => { const l = Animated.loop(Animated.sequence([Animated.timing(a, { toValue: 1, duration: 700, useNativeDriver: true }), Animated.timing(a, { toValue: 0.4, duration: 700, useNativeDriver: true })])); l.start(); return () => l.stop(); }, []);
   return <Animated.View style={{ height: h, borderRadius: 22, backgroundColor: '#DDE3F2', opacity: a }} />;
 }
 export function Bar({ pct, color = C.pri }: any) {
   const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: Math.max(0, Math.min(100, pct || 0)), duration: 1500, useNativeDriver: false }).start(); }, [pct]);
+  useEffect(() => { Animated.timing(a, { toValue: Math.max(0, Math.min(100, pct || 0)), duration: 900, useNativeDriver: false }).start(); }, [pct]);
   return <View style={{ height: 10, backgroundColor: '#E3E8F5', borderRadius: 8, overflow: 'hidden' }}><Animated.View style={{ height: 10, borderRadius: 8, backgroundColor: color, width: a.interpolate({ inputRange: [0, 100], outputRange: ['0%', '100%'] }) }} /></View>;
 }
 export function Reveal({ children, delay = 0 }: any) {
   const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 900, delay, useNativeDriver: true }).start(); }, []);
+  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 450, delay, useNativeDriver: true }).start(); }, []);
   return <Animated.View style={{ gap: 10, opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }
 // Tombol utama berdenyut pelan saat siap ditekan
 export function Pulse({ on, children }: any) {
   const a = useRef(new Animated.Value(1)).current;
-  useEffect(() => { if (!on) { a.setValue(1); return; } const l = Animated.loop(Animated.sequence([Animated.timing(a, { toValue: 1.03, duration: 1500, useNativeDriver: true }), Animated.timing(a, { toValue: 1, duration: 1500, useNativeDriver: true })])); l.start(); return () => l.stop(); }, [on]);
+  useEffect(() => { if (!on) { a.setValue(1); return; } const l = Animated.loop(Animated.sequence([Animated.timing(a, { toValue: 1.03, duration: 900, useNativeDriver: true }), Animated.timing(a, { toValue: 1, duration: 900, useNativeDriver: true })])); l.start(); return () => l.stop(); }, [on]);
   return <Animated.View style={{ transform: [{ scale: a }] }}>{children}</Animated.View>;
 }
 // Pesan berhasil (hijau) / gagal (merah) yang meluncur dari atas
@@ -93,7 +93,7 @@ export function ToastHost() {
   const [t, setT] = useState<TT | null>(null); const y = useRef(new Animated.Value(-140)).current;
   useEffect(() => {
     sub = (x) => { setT(x); y.setValue(-140); Animated.spring(y, { toValue: 0, useNativeDriver: true, bounciness: 8 }).start();
-      setTimeout(() => Animated.timing(y, { toValue: -140, duration: 450, useNativeDriver: true }).start(() => setT(c => (c?.id === x.id ? null : c))), 3300); };
+      setTimeout(() => Animated.timing(y, { toValue: -140, duration: 220, useNativeDriver: true }).start(() => setT(c => (c?.id === x.id ? null : c))), 3300); };
     return () => { sub = null; };
   }, []);
   if (!t) return null;
@@ -114,7 +114,7 @@ export function Hero({ name, sub, clock, onOut, outLabel = 'Keluar', bleed = 0, 
 }
 export const Card = ({ children, delay = 0 }: any) => {
   const a = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 800, delay, useNativeDriver: true }).start(); }, []);
+  useEffect(() => { Animated.timing(a, { toValue: 1, duration: 380, delay, useNativeDriver: true }).start(); }, []);
   return <Animated.View style={[u.card, { opacity: a, transform: [{ translateY: a.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }]}>{children}</Animated.View>;
 };
 export const H = ({ t }: { t: string }) => <Text style={u.h}>{t}</Text>;

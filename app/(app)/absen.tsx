@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import BasfView from '../../lib/BasfView';
 import { Ask, Pick, Btn, Hero, wib, today, hm, notify, toast, Pulse, Reveal, Bar, ask as confirmBox } from '../../lib/ui';
 import LeaveForm from '../../lib/LeaveForm';
+import CorrectionForm from '../../lib/CorrectionForm';
 import { avatarUrl } from '../../lib/media';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { EmpIsland } from '../../lib/Nav';
@@ -24,7 +25,7 @@ export default function Absen() {
   const [saldo, setSaldo] = useState(0); const [cam, setCam] = useState(false); const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<any>(null); const router = useRouter(); const [ask2, setAsk2] = useState(false);
   const [grp, setGrp] = useState<null | Kind>(null); const [roster, setRoster] = useState<any[] | null>(null); const [shotG, setShotG] = useState<any>(null);
-  const [more, setMore] = useState(false); const [, tick] = useState(0);
+  const [more, setMore] = useState(false); const [corr, setCorr] = useState(false); const [, tick] = useState(0);
   const [cuti, setCuti] = useState<any>(null); const [quota, setQuota] = useState<any>(null); const [fineBal, setFineBal] = useState<any>(null); const [sp, setSp] = useState<any>(null); const [fineCfg, setFineCfg] = useState({ t1: 10000, t2: 25000, t3: 50000 });
   useEffect(() => { const i = setInterval(() => tick(x => x + 1), 15000); return () => clearInterval(i); }, []); const [ask, setAsk] = useState<null | 'izin' | 'sakit' | 'awal' | 'cuti'>(null); const [perm, askPerm] = useCameraPermissions(); const ref = useRef<CameraView>(null);
 
@@ -136,7 +137,8 @@ export default function Absen() {
           if (error) throw error; setRoster(null); setGrp(null); load(); } catch (e: any) { notify('Gagal', e.message); } }} />}
       <Modal visible={more} transparent animationType="fade"><View style={s.ov}><View style={s.sheet}>
         <Btn soft t="Ajukan izin" onPress={() => { setMore(false); setAsk('izin'); }} />{me.unit === 'BIRUNI' && <Btn soft t="Ajukan cuti" onPress={() => { setMore(false); setAsk('cuti'); }} />}<Btn soft t="Ajukan sakit" onPress={() => { setMore(false); setAsk('sakit'); }} />
-        <Btn soft t="Ajukan pulang lebih awal" onPress={() => { setMore(false); setAsk('awal'); }} /><Btn t="Tutup" onPress={() => setMore(false)} /></View></View></Modal>
+        <Btn soft t="Ajukan pulang lebih awal" onPress={() => { setMore(false); setAsk('awal'); }} /><Btn soft t="Ajukan koreksi absensi" onPress={() => { setMore(false); setCorr(true); }} /><Btn t="Tutup" onPress={() => setMore(false)} /></View></View></Modal>
+      {corr && <CorrectionForm role={me.role} targets={[{ id: me.id, name: me.full_name }]} onClose={() => setCorr(false)} onDone={() => { setCorr(false); load(); }} />}
       {ask && <LeaveForm kind={ask} onClose={() => setAsk(null)} onDone={() => { setAsk(null); load(); }} />}
     </ScrollView>
       <EmpIsland active="absen" />

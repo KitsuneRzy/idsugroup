@@ -61,3 +61,8 @@ Letak aturan: DB = supabase/*.sql, App = kode aplikasi.
 - [ ] Pengajuan izin/sakit/pulang awal bisa melampirkan foto (tidak wajib); cuti tanpa lampiran; admin melihat thumbnail lampiran
 - [ ] Admin Ringkasan: thumbnail foto absen langsung tampil, KPI beranimasi
 - [ ] Ekspor Excel berisi sheet Rekap dan Harian (di HP lewat menu bagikan, di browser langsung unduh)
+- [ ] 4 tingkat akun: karyawan, kepala unit, admin, manager (hak akses sesuai LANGKAH.txt)
+- [ ] Izin/sakit/cuti/pulang awal: karyawan -> (rekomendasi kepala unit, opsional) -> admin meneruskan -> manager memutuskan; ditolak = alfa + alasan
+- [ ] Koreksi absensi: karyawan/kepala unit -> admin -> manager; koreksi admin langsung ke manager; koreksi manager langsung berlaku
+- [ ] Notifikasi di tiap tahap; manager melihat Riwayat aktivitas; admin/manager dapat ubah password di Profil
+- [ ] Admin tidak bisa membuat/mengubah akun admin atau manager (hanya manager)

@@ -5,31 +5,38 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { supabase } from '../../lib/supabase';
 import { buildAll } from '../../lib/report';
-import { Avatar, SignedImg, useSignedUrls, Viewer } from '../../lib/media';
+import { Avatar, SignedImg, avatarUrl, useSignedUrls, Viewer } from '../../lib/media';
+import CorrectionForm from '../../lib/CorrectionForm';
+import PasswordCard from '../../lib/PasswordCard';
+import { changeAvatar } from '../../lib/avatar';
+import { ROLE_LABEL, stageColor, stageText } from '../../lib/session';
 import { Btn, Card, Ask, Chips, H, Hero, In, Island, Kpi, Skeleton, Bar, Pick, C, today, rp, hm, wib, setOffset, TZ_OFFSET, notify, ask, toast, friendly } from '../../lib/ui';
 import { exportExcel } from '../../lib/excel';
 const UNITS = ['BIRUNI', 'BASF', 'BASC', 'IDSUCON'];
 const TABS = ['Ringkasan', 'Karyawan', 'Periode', 'Kalender', 'Panjar', 'Izin', 'Laporan', 'Koreksi', 'Pengumuman', 'Perangkat', 'Lokasi', 'Pengaturan'];
 const err = (e: any) => toast('Gagal: ' + friendly(String(e?.message ?? e)), 'err');
 
-const MAIN = [{ k: 'Ringkasan', icon: '📊', label: 'Ringkasan' }, { k: 'Karyawan', icon: '👥', label: 'Karyawan' }, { k: 'Izin', icon: '✉️', label: 'Izin' }, { k: 'Laporan', icon: '📄', label: 'Laporan' }, { k: '__more', icon: '⋯', label: 'Lainnya' }];
-const MORE = [['Periode', '🗓️'], ['Kalender', '🎌'], ['Panjar', '💰'], ['Denda', '🧾'], ['Cuti', '🏖️'], ['Surat', '⚠️'], ['Koreksi', '🛠️'], ['Pengumuman', '📢'], ['Perangkat', '📱'], ['Lokasi', '📍'], ['Pengaturan', '⚙️']];
+const MAIN = [{ k: 'Ringkasan', icon: '📊', label: 'Ringkasan' }, { k: 'Pengajuan', icon: '✅', label: 'Pengajuan' }, { k: 'Karyawan', icon: '👥', label: 'Karyawan' }, { k: 'Laporan', icon: '📄', label: 'Laporan' }, { k: '__more', icon: '⋯', label: 'Lainnya' }];
+const MORE = [['Periode', '🗓️'], ['Kalender', '🎌'], ['Panjar', '💰'], ['Denda', '🧾'], ['Cuti', '🏖️'], ['Surat', '⚠️'], ['Koreksi', '🛠️'], ['Pengumuman', '📢'], ['Perangkat', '📱'], ['Lokasi', '📍'], ['Pengaturan', '⚙️'], ['Aktivitas', '🕘'], ['Profil', '👤']];
 export default function Admin() {
-  const [t, setT] = useState('Ringkasan'); const [more, setMore] = useState(false);
+  const [t, setT] = useState('Ringkasan'); const [more, setMore] = useState(false); const [me, setMe] = useState<any>(null);
+  useEffect(() => { supabase.auth.getUser().then(async ({ data: { user } }) => { const { data } = await supabase.from('profiles').select('*').eq('id', user!.id).single(); setMe(data); }); }, []);
+  const role = me?.role ?? 'ADMIN', menu = MORE.filter(([k]) => k !== 'Aktivitas' || role === 'MANAGER');
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
-      <Hero name="Super Admin" sub={`Semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
+      <Hero name={me?.full_name ?? 'Akun'} avatarUri={avatarUrl(me?.avatar_path)} sub={`${ROLE_LABEL[role]} · semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 130 }}>
-        {t === 'Ringkasan' && <Ringkasan />}{t === 'Karyawan' && <Karyawan />}{t === 'Izin' && <Izin />}{t === 'Laporan' && <Laporan />}
+        {t === 'Ringkasan' && <Ringkasan />}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan />}
         {t === 'Periode' && <Periode />}{t === 'Kalender' && <Kalender />}{t === 'Panjar' && <Panjar />}{t === 'Denda' && <Denda />}{t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat />}
-        {t === 'Koreksi' && <Koreksi />}{t === 'Pengumuman' && <Pengumuman />}{t === 'Perangkat' && <Perangkat />}{t === 'Lokasi' && <Lokasi />}{t === 'Pengaturan' && <Pengaturan />}
+        {t === 'Koreksi' && <Koreksi role={role} />}{t === 'Pengumuman' && <Pengumuman />}{t === 'Perangkat' && <Perangkat />}{t === 'Lokasi' && <Lokasi />}{t === 'Pengaturan' && <Pengaturan />}
+        {t === 'Aktivitas' && <Aktivitas />}{t === 'Profil' && <ProfilStaff />}
       </ScrollView>
       <Island items={MAIN} active={MAIN.some(x => x.k === t) ? t : '__more'} onPress={k => (k === '__more' ? setMore(true) : setT(k))} />
       <Modal visible={more} transparent animationType="fade" onRequestClose={() => setMore(false)}>
         <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={() => setMore(false)}>
           <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, gap: 10 }}>
             <H t="Menu lainnya" />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{MORE.map(([k, ic]) => <Pressable key={k} onPress={() => { setT(k); setMore(false); }} style={{ width: '30%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 18, padding: 14, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{menu.map(([k, ic]) => <Pressable key={k} onPress={() => { setT(k); setMore(false); }} style={{ width: '30%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 18, padding: 14, alignItems: 'center' }}>
               <Text style={{ fontSize: 26 }}>{ic}</Text><Text style={{ color: C.pri, fontWeight: '700', fontSize: 12 }}>{k}</Text></Pressable>)}</View>
             <Btn soft t="Tutup" onPress={() => setMore(false)} /></View></Pressable></Modal>
     </View>);
@@ -39,22 +46,28 @@ function useList(table: string, sel = '*', order = 'created_at') {
   const load = useCallback(async () => { const { data } = await supabase.from(table).select(sel).order(order, { ascending: false }); setL(data ?? []); }, []);
   useEffect(() => { load(); }, [load]); return [l, load] as const;
 }
-function Karyawan() {
-  const [l, load] = useList('profiles', '*', 'full_name'); const [f, setF] = useState({ username: '', full_name: '', unit: 'BIRUNI', is_head: false });
+const ROLES = ['KARYAWAN', 'KEPALA_UNIT', 'ADMIN', 'MANAGER'];
+function Karyawan({ role }: { role: string }) {
+  const [l, load] = useList('profiles', '*', 'full_name'); const [f, setF] = useState({ username: '', full_name: '', unit: 'BIRUNI', role: 'KARYAWAN', password: '' });
+  const staff = (r: string) => r === 'ADMIN' || r === 'MANAGER', roles = role === 'MANAGER' ? ROLES : ROLES.slice(0, 2);
   const upd = async (id: string, p: any) => { const { error } = await supabase.from('profiles').update(p).eq('id', id); if (error) err(error); load(); };
-  const rm = (p: any) => ask('Hapus permanen ' + p.full_name + '?', 'Hanya berhasil jika belum ada riwayat. Kalau karyawan berhenti bekerja, matikan saja tombol "Akun aktif".', async () => { const { error } = await supabase.functions.invoke('delete-employee', { body: { id: p.id } }); if (error) notify('Tidak bisa dihapus', 'Karyawan sudah punya riwayat. Matikan saja tombol "Akun aktif".'); load(); }, 'Hapus');
+  const rm = (p: any) => ask('Hapus permanen ' + p.full_name + '?', 'Hanya berhasil jika belum ada riwayat. Kalau akun tidak dipakai lagi, matikan saja tombol "Akun aktif".', async () => { await supabase.functions.invoke('delete-employee', { body: { id: p.id } }); load(); }, 'Hapus');
   return (<>
-    <Card><H t="Tambah karyawan" /><In label="Username" value={f.username} onChangeText={v => setF({ ...f, username: v })} /><In label="Nama lengkap" autoCapitalize="words" value={f.full_name} onChangeText={v => setF({ ...f, full_name: v })} />
-      <Chips opts={UNITS} v={f.unit} set={u => setF({ ...f, unit: u })} />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Kepala unit</Text><Switch value={f.is_head} onValueChange={v => setF({ ...f, is_head: v })} /></View>
-      <Btn t="Simpan karyawan" onPress={async () => { if (!f.username.trim() || !f.full_name.trim()) return notify('Lengkapi dulu', 'Username dan nama lengkap wajib diisi.'); const { error } = await supabase.functions.invoke('create-employee', { body: f }); if (error) { let m = error.message; try { const j = await (error as any).context.json(); m = j.error ?? m; } catch {} if ((error as any).name === 'FunctionsFetchError') toast('Koneksi ke fungsi gagal. Pastikan fungsi create-employee sudah dipasang dan internet aktif.', 'err'); return; } setF({ ...f, username: '', full_name: '' }); load(); }} /></Card>
-    {l.map(p => <Card key={p.id}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar path={p.avatar_path} name={p.full_name} /><Text style={{ fontWeight: '700', flex: 1 }}>{p.full_name} · {p.unit}{p.is_head ? ' · Kepala' : ''}{p.active ? '' : ' · NONAKTIF'}</Text></View>
-      <Chips opts={UNITS} v={p.unit} set={un => upd(p.id, { unit: un })} />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Kepala unit</Text><Switch value={p.is_head} onValueChange={v => upd(p.id, { is_head: v })} /></View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Akun aktif</Text><Switch value={p.active} onValueChange={v => upd(p.id, { active: v })} /></View>
-      {p.unit === 'IDSUCON' && p.is_head && <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Bebas absensi harian</Text><Switch value={p.exempt} onValueChange={v => upd(p.id, { exempt: v })} /></View>}
-      <Btn soft t="Hapus karyawan" onPress={() => rm(p)} />
-      <Btn soft={p.device_revoked} red={!p.device_revoked} t={p.device_revoked ? 'Pulihkan akses perangkat' : 'Cabut akses perangkat'} onPress={() => upd(p.id, { device_revoked: !p.device_revoked })} /></Card>)}</>);
+    <Card><H t="Tambah akun" /><In label="Username (huruf kecil, tanpa spasi)" value={f.username} onChangeText={v => setF({ ...f, username: v })} /><In label="Nama lengkap" autoCapitalize="words" value={f.full_name} onChangeText={v => setF({ ...f, full_name: v })} />
+      <Text style={{ fontWeight: '700' }}>Tingkat akun</Text><Chips opts={roles.map(r => ROLE_LABEL[r])} v={ROLE_LABEL[f.role]} set={x => setF({ ...f, role: ROLES.find(r => ROLE_LABEL[r] === x)! })} />
+      {!staff(f.role) ? <><Text style={{ fontWeight: '700' }}>Unit</Text><Chips opts={UNITS} v={f.unit} set={u => setF({ ...f, unit: u })} /></> : <In label="Password (minimal 6 karakter)" secureTextEntry value={f.password} onChangeText={v => setF({ ...f, password: v })} />}
+      <Btn t="Simpan akun" onPress={async () => { if (!f.username.trim() || !f.full_name.trim()) return notify('Lengkapi dulu', 'Username dan nama lengkap wajib diisi.'); if (staff(f.role) && f.password.length < 6) return notify('Password minimal 6 karakter');
+        const { error } = await supabase.functions.invoke('create-employee', { body: f }); if (error) { if ((error as any).name === 'FunctionsFetchError') toast('Koneksi ke fungsi gagal. Pastikan fungsi create-employee sudah dipasang dan internet aktif.', 'err'); return; }
+        setF({ ...f, username: '', full_name: '', password: '' }); load(); }} />
+      <Text style={{ color: C.mut }}>Karyawan dan kepala unit masuk tanpa password. Admin dan manager memakai password sendiri.</Text></Card>
+    {l.map(p => { const st = staff(p.role), can = role === 'MANAGER' || !st; return (
+      <Card key={p.id}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar path={p.avatar_path} name={p.full_name} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{p.full_name}{p.active ? '' : ' · NONAKTIF'}</Text><Text style={{ color: C.mut }}>@{p.username} · {ROLE_LABEL[p.role]}{p.unit ? ' · ' + p.unit : ''}</Text></View></View>
+        {!can ? <Text style={{ color: C.mut }}>Akun ini hanya dapat diubah oleh manager.</Text> : <>
+          {!st && <Chips opts={UNITS} v={p.unit} set={un => upd(p.id, { unit: un })} />}
+          <Chips opts={(st ? ['ADMIN', 'MANAGER'] : ['KARYAWAN', 'KEPALA_UNIT']).map(r => ROLE_LABEL[r])} v={ROLE_LABEL[p.role]} set={x => upd(p.id, { role: ROLES.find(r => ROLE_LABEL[r] === x) })} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Akun aktif</Text><Switch value={p.active} onValueChange={v => upd(p.id, { active: v })} /></View>
+          {p.role === 'KEPALA_UNIT' && p.unit === 'IDSUCON' && <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Bebas absensi harian</Text><Switch value={p.exempt} onValueChange={v => upd(p.id, { exempt: v })} /></View>}
+          <Btn soft t="Hapus akun" onPress={() => rm(p)} /><Btn soft={p.device_revoked} red={!p.device_revoked} t={p.device_revoked ? 'Pulihkan akses perangkat' : 'Cabut akses perangkat'} onPress={() => upd(p.id, { device_revoked: !p.device_revoked })} /></>}</Card>); })}</>);
 }
 const iso = (s: string) => { const t = s.trim().replace(' ', 'T'), o = TZ_OFFSET; return `${t.length === 10 ? t + 'T00:00' : t}:00${o < 0 ? '-' : '+'}${String(Math.abs(o)).padStart(2, '0')}:00`; };
 const fdt = (v: string) => new Date(new Date(v).getTime() + TZ_OFFSET * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
@@ -75,7 +88,7 @@ function Kalender() {
     <Card><H t="Tambah hari libur / acara" /><In label="Tanggal (YYYY-MM-DD)" value={f.day} onChangeText={day => setF({ ...f, day })} /><In label="Alasan (wajib, tampil di aplikasi)" value={f.reason} onChangeText={reason => setF({ ...f, reason })} />
       <Chips opts={['LIBUR', 'ACARA']} v={f.kind} set={kind => setF({ ...f, kind })} />
       <Btn t="Simpan" onPress={async () => { if (!f.reason.trim()) return notify('Alasan wajib diisi'); const { error } = await supabase.from('holidays').upsert(f); if (error) return err(error); load(); }} />
-      <Text style={{ color: C.mut }}>Hari Minggu otomatis libur.</Text></Card>
+      <Text style={{ color: C.mut }}>Hari Minggu otomatis libur. ACARA = acara wajib di hari libur; peserta dicatat di sini.</Text></Card>
     {l.map(h => <Card key={h.day}><Text style={{ fontWeight: '700' }}>{h.day} · {h.kind}</Text><Text>{h.reason}</Text>
       {h.kind === 'ACARA' && <Btn soft t="Catat peserta acara" onPress={async () => { const { data } = await supabase.from('profiles').select('id,full_name').eq('active', true).order('full_name'); setPr(data ?? []); setEv(h); }} />}
       <Btn soft t="Hapus" onPress={async () => { await supabase.from('holidays').delete().eq('day', h.day); load(); }} /></Card>)}
@@ -94,26 +107,30 @@ function Panjar() {
     <Btn disabled={!sel || !+amt} t="Simpan transaksi" onPress={async () => { const { error } = await supabase.from('advances').insert({ user_id: sel.id, kind: k, amount: +amt, note }); if (error) return err(error); setAmt(''); setNote(''); load(); }} /></Card>
     <Card><H t="Saldo panjar" />{pf.map(p => <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>{p.full_name}</Text><Text style={{ fontWeight: '700' }}>{rp(bal[p.id] ?? 0)}</Text></View>)}</Card></>);
 }
-function Izin() {
-  const [l, load] = useList('leave_requests', '*, profiles(full_name,unit)'); const [rej, setRej] = useState<any>(null);
-  const TYPE: any = { IZIN: 'Izin', SAKIT: 'Sakit', PULANG_AWAL: 'Pulang lebih awal', CUTI: 'Cuti' };
-  async function decide(r: any, ok: boolean, reason?: string) {
-    const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await supabase.from('leave_requests').update({ status: ok ? 'DISETUJUI' : 'DITOLAK', reject_reason: ok ? null : reason, decided_at: new Date().toISOString(), decided_by: user!.id }).eq('id', r.id);
-    if (error) return;
-    // disetujui: tercatat sesuai jenis (izin / sakit / pulang awal). ditolak: dihitung ALFA beserta alasannya
-    await supabase.from('day_status').upsert({ user_id: r.user_id, work_date: r.day, status: ok ? r.type : 'ALFA', note: ok ? r.reason : `Pengajuan ${TYPE[r.type].toLowerCase()} ditolak: ${reason}`, set_by: user!.id });
-    load();
-  }
-  return (<>{!l.length && <Text>Belum ada pengajuan.</Text>}
-    {l.map(r => <Card key={r.id}><Text style={{ fontWeight: '800' }}>{r.profiles?.full_name} · {r.profiles?.unit}</Text>
-      <Text>{TYPE[r.type]} · tanggal {r.day}</Text><Text style={{ color: C.mut }}>Alasan: {r.reason}</Text>{!!r.attachment_path && <SignedImg bucket="attachments" path={r.attachment_path} size={120} />}
-      <Text style={{ fontWeight: '700', color: r.status === 'DITOLAK' ? C.red : r.status === 'DISETUJUI' ? C.ok : '#8A5300' }}>{r.status === 'MENUNGGU' ? 'MENUNGGU KEPUTUSAN' : r.status}</Text>
-      {r.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {r.reject_reason}</Text>}
-      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn t="Setujui" onPress={() => decide(r, true)} /></View><View style={{ flex: 1 }}><Btn red t="Tolak" onPress={() => setRej(r)} /></View></View>
-      <Text style={{ color: C.mut }}>Yang ditolak dihitung alfa. Keputusan masih bisa diubah, misalnya saat penutupan akhir bulan.</Text></Card>)}
-    {rej && <Ask title="Alasan penolakan" fields={[{ k: 'r', label: 'Tulis alasan (wajib, terlihat oleh karyawan)' }]} onClose={() => setRej(null)}
-      onOk={v => { if (!v.r.trim()) return toast('Alasan penolakan wajib diisi', 'err'); decide(rej, false, v.r.trim()); setRej(null); }} />}</>);
+const TYPE: any = { IZIN: 'Izin', SAKIT: 'Sakit', PULANG_AWAL: 'Pulang lebih awal', CUTI: 'Cuti' };
+const CKIND = (x: any) => (x.kind === 'STATUS' ? `ubah status ke ${x.value}` : x.kind === 'LEMBUR' ? `lembur ${x.value} jam` : 'bebaskan denda');
+// Antrean persetujuan: admin meneruskan atau menolak; manager menyetujui atau menolak
+function Pengajuan({ role }: { role: string }) {
+  const [lv, loadL] = useList('leave_requests', '*, profiles(full_name,unit)'); const [cr, loadC] = useList('correction_requests', '*, profiles(full_name,unit)'); const [pf] = useList('profiles', 'id,full_name', 'full_name');
+  const [rej, setRej] = useState<any>(null); const [flt, setFlt] = useState('Perlu keputusan');
+  const items = [...lv.map(x => ({ ...x, k: 'LEAVE' })), ...cr.map(x => ({ ...x, k: 'CORR' }))].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+  const need = (x: any) => (role === 'MANAGER' ? x.status === 'DITERUSKAN' || x.status === 'MENUNGGU' : x.status === 'MENUNGGU'), shown = flt === 'Perlu keputusan' ? items.filter(need) : items;
+  const act = async (x: any, action: string, reason?: string) => { await supabase.rpc(x.k === 'LEAVE' ? 'decide_leave' : 'decide_correction', { p_id: x.id, p_action: action, p_reason: reason ?? null }); loadL(); loadC(); };
+  return (<><Card><H t={role === 'MANAGER' ? 'Persetujuan manager' : 'Pengajuan masuk'} /><Text style={{ color: C.mut }}>{role === 'MANAGER' ? 'Putuskan pengajuan yang sudah diteruskan admin. Yang ditolak dihitung alfa (izin, sakit, cuti, pulang awal).' : 'Teruskan pengajuan ke manager, atau tolak dengan alasan. Manager yang memutuskan akhir.'}</Text>
+    <Chips opts={['Perlu keputusan', 'Semua']} v={flt} set={setFlt} /></Card>
+    {!shown.length && <Card><Text>Tidak ada pengajuan.</Text></Card>}
+    {shown.map((x, i) => <Card key={x.k + x.id} delay={Math.min(i, 8) * 50}>
+      <Text style={{ fontWeight: '800' }}>{x.profiles?.full_name} · {x.profiles?.unit}</Text>
+      <Text>{x.k === 'LEAVE' ? `${TYPE[x.type]} · tanggal ${x.day}` : `Koreksi ${x.work_date}: ${CKIND(x)}`}</Text>
+      {x.k === 'CORR' && <Text style={{ color: C.mut }}>Diajukan oleh {pf.find(p => p.id === x.requester)?.full_name ?? '-'}</Text>}
+      <Text style={{ color: C.mut }}>Alasan: {x.reason}</Text>{!!x.attachment_path && <SignedImg bucket="attachments" path={x.attachment_path} size={120} />}
+      {!!x.head_rec && <Text style={{ fontWeight: '700', color: x.head_rec === 'MENDUKUNG' ? C.ok : C.red }}>Kepala unit {x.head_rec === 'MENDUKUNG' ? 'mendukung' : 'tidak mendukung'}{x.head_note ? ': ' + x.head_note : ''}</Text>}
+      <Text style={{ fontWeight: '700', color: stageColor(x.status) }}>{x.status === 'MENUNGGU' && role === 'MANAGER' ? 'Belum diteruskan admin' : stageText(x.status)}</Text>
+      {x.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {x.reject_reason}</Text>}
+      {role === 'ADMIN' && x.status === 'MENUNGGU' && <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn t="Teruskan ke manager" onPress={() => act(x, 'FORWARD')} /></View><View style={{ flex: 1 }}><Btn red t="Tolak" onPress={() => setRej(x)} /></View></View>}
+      {role === 'ADMIN' && x.status !== 'MENUNGGU' && <Text style={{ color: C.mut }}>{x.status === 'DITERUSKAN' ? 'Menunggu keputusan manager.' : 'Sudah diputuskan.'}</Text>}
+      {role === 'MANAGER' && <View style={{ flexDirection: 'row', gap: 8 }}>{x.status !== 'DISETUJUI' && <View style={{ flex: 1 }}><Btn t="Setujui" onPress={() => act(x, 'APPROVE')} /></View>}{x.status !== 'DITOLAK' && <View style={{ flex: 1 }}><Btn red t="Tolak" onPress={() => setRej(x)} /></View>}</View>}</Card>)}
+    {rej && <Ask title="Alasan penolakan" fields={[{ k: 'r', label: 'Tulis alasan (wajib, terlihat oleh karyawan)' }]} onClose={() => setRej(null)} onOk={v => { if (!v.r.trim()) return toast('Alasan penolakan wajib diisi', 'err'); act(rej, 'REJECT', v.r.trim()); setRej(null); }} />}</>);
 }
 function Laporan() {
   const [u, setU] = useState('ALL'); const [a, setA] = useState(today().slice(0, 8) + '01'); const [b, setB] = useState(today()); const [busy, setBusy] = useState(false);
@@ -187,18 +204,13 @@ function Lokasi() {
     {l.map((x, i) => <Card key={i}><Text style={{ fontWeight: '700' }}>{x.unit} · {x.name}</Text><Text>{x.lat}, {x.lng} · radius {x.radius_m} m</Text>
       <Btn soft t="Hapus" onPress={async () => { await supabase.from('locations').delete().match({ unit: x.unit, name: x.name, lat: x.lat, lng: x.lng }); load(); }} /></Card>)}</>);
 }
-function Koreksi() {
-  const [pf] = useList('profiles', 'id,full_name,unit', 'full_name'); const [who, setWho] = useState(''); const [day, setDay] = useState(today()); const [st, setSt] = useState('HADIR'); const [note, setNote] = useState(''); const [ot, setOt] = useState('');
-  const sel = pf.find(p => p.full_name + ' (' + p.unit + ')' === who);
-  const del = (table: string, label: string) => ask(label, 'Lanjutkan?', async () => { const { error } = await supabase.from(table).delete().eq('user_id', sel.id).eq('work_date', day); if (error) err(error); }, 'Hapus');
-  return (<Card><H t="Koreksi data absensi" /><Text style={{ color: C.mut }}>Atur status harian karyawan (misalnya sakit, izin, alfa) atau hapus catatan yang salah.</Text>
-    <Chips opts={pf.map(p => p.full_name + ' (' + p.unit + ')')} v={who} set={setWho} /><In label="Tanggal (YYYY-MM-DD)" value={day} onChangeText={setDay} />
-    <Chips opts={['HADIR', 'IZIN', 'SAKIT', 'CUTI', 'ALFA', 'PULANG_AWAL']} v={st} set={setSt} /><In label="Keterangan" value={note} onChangeText={setNote} />
-    <Btn disabled={!sel} t="Simpan status" onPress={async () => { const { data: { user } } = await supabase.auth.getUser(); const { error } = await supabase.from('day_status').upsert({ user_id: sel.id, work_date: day, status: st, note, set_by: user!.id }); if (error) err(error); }} />
-    <In label="Jam lembur manual (BASC, ditangani Assistant Manager)" keyboardType="numeric" value={ot} onChangeText={setOt} />
-    <Btn soft disabled={!sel || !ot} t="Simpan lembur manual" onPress={async () => { const { data, error } = await supabase.from('attendance').update({ overtime_hours: +ot }).eq('user_id', sel.id).eq('work_date', day).eq('kind', 'CHECK_OUT').select(); error ? err(error) : notify(data?.length ? 'Lembur tersimpan' : 'Tidak ada absen pulang pada tanggal ini'); }} />
-    <Btn soft disabled={!sel} t="Bebaskan denda tanggal ini (BIRUNI)" onPress={async () => { const { data } = await supabase.from('attendance').update({ fine: 0 }).eq('user_id', sel.id).eq('work_date', day).eq('kind', 'CHECK_IN').select(); if (!data?.length) toast('Tidak ada absen masuk pada tanggal ini', 'err'); }} />
-    <Btn soft disabled={!sel} t="Hapus status tanggal ini" onPress={() => del('day_status', 'Hapus status')} /><Btn red disabled={!sel} t="Hapus catatan absen tanggal ini" onPress={() => del('attendance', 'Hapus catatan absen')} /></Card>);
+function Koreksi({ role }: { role: string }) {
+  const [pf] = useList('profiles', 'id,full_name,unit,role', 'full_name'); const [cr, load] = useList('correction_requests', '*, profiles(full_name,unit)'); const [open, setOpen] = useState(false);
+  const targets = pf.filter(p => p.role === 'KARYAWAN' || p.role === 'KEPALA_UNIT').map(p => ({ id: p.id, name: `${p.full_name} (${p.unit})` }));
+  return (<><Card><H t="Koreksi data absensi" /><Text style={{ color: C.mut }}>{role === 'MANAGER' ? 'Koreksi dari manager langsung berlaku dan tercatat di riwayat aktivitas.' : 'Koreksi dari admin langsung diteruskan ke manager untuk disetujui atau ditolak.'}</Text><Btn t="Ajukan koreksi" onPress={() => setOpen(true)} /></Card>
+    <Card><H t="Koreksi terbaru" />{!cr.length && <Text style={{ color: C.mut }}>Belum ada.</Text>}{cr.slice(0, 20).map(x => <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}><Text style={{ fontWeight: '700' }}>{x.profiles?.full_name} · {x.work_date} · {CKIND(x)}</Text>
+      <Text style={{ fontWeight: '700', color: stageColor(x.status) }}>{stageText(x.status)}</Text><Text style={{ color: C.mut }}>Alasan: {x.reason}</Text>{x.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {x.reject_reason}</Text>}</View>)}</Card>
+    {open && <CorrectionForm role={role} targets={targets} onClose={() => setOpen(false)} onDone={() => { setOpen(false); load(); }} />}</>);
 }
 
 function Pengumuman() {
@@ -264,4 +276,24 @@ function CutiAdmin() {
     <Card><H t="Sesuaikan jatah cuti" /><Text style={{ color: C.mut }}>Misalnya karyawan baru masuk di tengah tahun (isi minus) atau ada tambahan jatah (isi plus). Berlaku untuk tahun ini.</Text>
       <Chips opts={emp.map(p => p.full_name)} v={who} set={setWho} /><In label="Tambah/kurangi hari (contoh 3 atau -4)" keyboardType="numbers-and-punctuation" value={delta} onChangeText={setDelta} /><In label="Catatan" value={note} onChangeText={setNote} />
       <Btn disabled={!sel || !+delta} t="Simpan penyesuaian" onPress={async () => { const { error } = await supabase.from('cuti_adjust').insert({ user_id: sel.id, year: wib().getUTCFullYear(), delta: Math.trunc(+delta), note }); if (error) return; setDelta(''); setNote(''); load(); }} /></Card></>);
+}
+
+const TBL: any = { leave_requests: 'pengajuan', correction_requests: 'koreksi absensi', day_status: 'status harian', attendance: 'data absensi', periods: 'periode', holidays: 'kalender', advances: 'panjar', fine_ledger: 'catatan denda', cuti_adjust: 'jatah cuti', settings: 'pengaturan', locations: 'lokasi', announcements: 'pengumuman', devices: 'perangkat', profiles: 'akun', warning_letters: 'surat peringatan' };
+const VERB: any = { INSERT: 'menambah', UPDATE: 'mengubah', DELETE: 'menghapus' };
+function Aktivitas() {
+  const [l, setL] = useState<any[]>([]); const [pf] = useList('profiles', 'id,full_name', 'full_name'); const [loading, setLoading] = useState(true);
+  const load = useCallback(async () => { setLoading(true); const { data } = await supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(150); setL(data ?? []); setLoading(false); }, []);
+  useEffect(() => { load(); }, [load]);
+  return (<><Btn soft t="Muat ulang" onPress={load} />{loading ? <><Skeleton h={70} /><Skeleton h={70} /></> : <Card><H t="Riwayat aktivitas admin dan karyawan" />{!l.length && <Text style={{ color: C.mut }}>Belum ada aktivitas.</Text>}
+    {l.map(x => { const [op, tb] = String(x.action).split(' '); return <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
+      <Text style={{ fontWeight: '700' }}>{pf.find(p => p.id === x.actor)?.full_name ?? 'Akun'} ({ROLE_LABEL[x.role] ?? x.role}) {VERB[op] ?? op} {TBL[tb] ?? tb}</Text>
+      <Text style={{ color: C.mut, fontSize: 12 }}>{fdt(x.created_at)} · {String(x.detail).slice(0, 110)}</Text></View>; })}</Card>}</>);
+}
+function ProfilStaff() {
+  const [me, setMe] = useState<any>(null); const [busy, setBusy] = useState(false);
+  const load = async () => { const { data: { user } } = await supabase.auth.getUser(); const { data } = await supabase.from('profiles').select('*').eq('id', user!.id).single(); setMe(data); };
+  useEffect(() => { load(); }, []);
+  const change = async (cam: boolean) => { setBusy(true); try { if (await changeAvatar(me, cam)) await load(); } finally { setBusy(false); } };
+  return (<><Card><View style={{ alignItems: 'center', gap: 8 }}><Avatar path={me?.avatar_path} name={me?.full_name} size={110} /><Text style={{ fontSize: 20, fontWeight: '800' }}>{me?.full_name}</Text><Text style={{ color: C.mut }}>@{me?.username} · {ROLE_LABEL[me?.role] ?? ''}</Text></View>
+    <Btn disabled={busy} t="📷 Ambil foto dengan kamera" onPress={() => change(true)} /><Btn disabled={busy} soft t="🖼️ Pilih dari galeri" onPress={() => change(false)} /></Card><PasswordCard /></>);
 }

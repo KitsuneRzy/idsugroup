@@ -2,9 +2,9 @@ ABSENSI IDSUGROUP - PROYEK SIAP BUILD (ukuran APK dikecilkan)
 ==============================================================
 
 SEBELUM BUILD (sekali saja)
-1. Supabase > SQL Editor: jalankan berurutan schema.sql, v2.sql ... sampai v9.sql
-   (semuanya ada di folder "supabase"). Jika database lama sudah menjalankan sampai v8, cukup jalankan v9.sql.
-2. Edge Functions: pasang create-employee dan delete-employee (isi file di supabase/functions), lalu isi Secret APP_KEY.
+1. Supabase > SQL Editor: jalankan berurutan schema.sql, v2.sql ... sampai v10.sql, lalu v10_akun.sql
+   (semuanya ada di folder "supabase"). Jika database lama sudah menjalankan sampai v9, cukup jalankan v10.sql lalu v10_akun.sql.
+2. Edge Functions: pasang ULANG create-employee dan delete-employee dengan isi file terbaru di supabase/functions (sudah mengenal tingkat akun), lalu pastikan Secret APP_KEY ada.
 3. Buka file eas.json, ganti 3 tulisan "GANTI-DENGAN-..." dengan URL Supabase, anon key, dan APP_KEY (sama dengan Secret APP_KEY).
 
 BUILD APK (di terminal, di dalam folder ini)
@@ -32,3 +32,14 @@ JIKA APLIKASI TIDAK MAU TERBUKA / LANGSUNG TERTUTUP
 - Aplikasi sekarang menampilkan pesan "Konfigurasi belum lengkap" jika URL Supabase / anon key / APP_KEY di eas.json masih kosong
   atau masih berisi tulisan GANTI-DENGAN-... Perbaiki eas.json lalu build ulang (isi eas.json dibaca saat BUILD, bukan saat dijalankan).
 - URL Supabase harus berbentuk https://xxxx.supabase.co tanpa garis miring di ujung.
+
+TINGKAT AKUN (v10)
+  4 Karyawan     : absen, lihat riwayat/panjar/denda/cuti sendiri, ajukan izin/sakit/pulang awal/cuti dan koreksi, lihat status pengajuan
+  3 Kepala unit  : seperti karyawan + memantau tim unit, memberi REKOMENDASI (tidak menentukan), mengajukan koreksi untuk timnya
+  2 Admin        : lihat semua unit, mengelola data (periode, panjar, denda, libur, perangkat, karyawan, dll), MENERUSKAN pengajuan ke manager,
+                   mengajukan koreksi (langsung ke manager), menarik laporan
+  1 Manager      : semua hak admin + menyetujui/menolak pengajuan dan koreksi, melihat riwayat aktivitas, mengelola akun admin/manager. Tidak perlu absen.
+Akun awal (dibuat oleh v10_akun.sql, sandi sementara 123456, WAJIB diganti lewat menu Profil):
+  Manager: rudy, sudirman   |   Admin: rizal, ace
+Akun "admin" lama otomatis menjadi Manager. Nonaktifkan lewat menu Karyawan jika tidak dipakai lagi.
+Admin dan manager masuk dengan password; karyawan dan kepala unit masuk hanya dengan username.

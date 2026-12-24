@@ -3,6 +3,7 @@ import { View, Text, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase';
 import { EmpIsland } from '../../lib/Nav';
+import { stageColor, stageText } from '../../lib/session';
 import { Card, C, H, Hero, hm, today, rp } from '../../lib/ui';
 const NAME: any = { HADIR: 'Hadir', IZIN: 'Izin', SAKIT: 'Sakit', CUTI: 'Cuti', ALFA: 'Alfa', PULANG_AWAL: 'Pulang lebih awal' };
 const KIND: any = { CHECK_IN: 'Masuk', MIDDAY: 'Siang', CHECK_OUT: 'Pulang' }, Q: any = { BIRUNI: [2, 1], BASC: [2, 2] };
@@ -20,8 +21,9 @@ export default function Riwayat() {
     const { data: lr } = await supabase.from('leave_requests').select('*').eq('user_id', me.id).order('created_at', { ascending: false }).limit(20);
     const { data: fb } = await supabase.from('fine_balance').select('*').eq('user_id', me.id).maybeSingle();
     const { data: cb } = await supabase.from('cuti_balance').select('*').eq('user_id', me.id).maybeSingle();
+    const { data: cr } = await supabase.from('correction_requests').select('*').eq('user_id', me.id).order('created_at', { ascending: false }).limit(15);
     const { data: spl } = await supabase.from('warning_letters').select('*').eq('user_id', me.id).order('issued_at', { ascending: false });
-    setD({ me, per, att: a.data ?? [], ds: s.data ?? [], hol: h.data ?? [], lr: lr ?? [], fb, cb, sp: spl ?? [] });
+    setD({ me, per, att: a.data ?? [], ds: s.data ?? [], hol: h.data ?? [], lr: lr ?? [], fb, cb, cr: cr ?? [], sp: spl ?? [] });
   })(); }, []);
   const sum: any = { hadir: 0, late: 0, izin: 0, sakit: 0, cuti: 0, alfa: 0, a1: 0, a2: 0, lem: 0, fine: 0 }, rows: any[] = [];
   if (d?.per) {
@@ -56,7 +58,11 @@ export default function Riwayat() {
           {!!d.sp?.length && <Card><H t="Surat peringatan" />{d.sp.map((x: any) => <Text key={x.id} style={{ color: C.red, fontWeight: '700' }}>SP-{x.level} · tanggal {x.work_date}</Text>)}</Card>}
           {!!d.lr?.length && <Card><H t="Pengajuan saya" />{d.lr.map((x: any) => <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
             <Text style={{ fontWeight: '700' }}>{({ IZIN: 'Izin', SAKIT: 'Sakit', PULANG_AWAL: 'Pulang lebih awal', CUTI: 'Cuti' } as any)[x.type]} · {x.day}</Text>
-            <Text style={{ fontWeight: '700', color: x.status === 'DITOLAK' ? C.red : x.status === 'DISETUJUI' ? C.ok : '#8A5300' }}>{x.status === 'MENUNGGU' ? 'Menunggu persetujuan' : x.status === 'DISETUJUI' ? 'Disetujui' : 'Ditolak, dihitung alfa'}</Text>
+            <Text style={{ fontWeight: '700', color: x.status === 'DITOLAK' ? C.red : x.status === 'DISETUJUI' ? C.ok : '#8A5300' }}>{stageText(x.status)}{x.status === 'DITOLAK' ? ', dihitung alfa' : ''}</Text>
+            {x.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {x.reject_reason}</Text>}{!!x.head_rec && <Text style={{ color: C.mut }}>Kepala unit {x.head_rec === 'MENDUKUNG' ? 'mendukung' : 'tidak mendukung'}{x.head_note ? ': ' + x.head_note : ''}</Text>}</View>)}</Card>}
+          {!!d.cr?.length && <Card><H t="Koreksi absensi saya" />{d.cr.map((x: any) => <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
+            <Text style={{ fontWeight: '700' }}>{x.work_date} · {x.kind === 'STATUS' ? `ubah status ke ${x.value}` : x.kind === 'LEMBUR' ? `lembur ${x.value} jam` : 'bebaskan denda'}</Text>
+            <Text style={{ fontWeight: '700', color: stageColor(x.status) }}>{stageText(x.status)}</Text><Text style={{ color: C.mut }}>Alasan: {x.reason}</Text>
             {x.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {x.reject_reason}</Text>}</View>)}</Card>}
           <Card><H t="Riwayat harian" />{!rows.length && <Text style={{ color: C.mut }}>Belum ada data.</Text>}
             {[...rows].reverse().map(r => <View key={r.day} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}><Text style={{ fontWeight: '700' }}>{r.day}</Text><Text style={{ color: r.color, fontWeight: '600' }}>{r.label}</Text>{!!r.times && <Text style={{ color: C.mut }}>{r.times}</Text>}</View>)}</Card></>}

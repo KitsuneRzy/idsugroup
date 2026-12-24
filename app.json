@@ -6,8 +6,7 @@
     "orientation": "portrait",
     "scheme": "idsuabsensi",
     "platforms": [
-      "android",
-      "web"
+      "android"
     ],
     "icon": "./assets/icon.png",
     "android": {
