@@ -54,7 +54,7 @@ ${users.map((u: any, i: number) => `<tr><td>${i + 1}</td><td>${u.full_name}</td>
 <tr><th></th><th>Total</th>${cols.map(k => `<th class="n">${tot(k)}</th>`).join('')}<th></th><th></th><th></th></tr></table>
 <b>Tabel absensi harian</b><table><tr><th>Tanggal</th><th>Nama</th>${unit === 'BASF' ? '' : '<th>Masuk</th>'}${unit === 'BASC' ? '<th>Siang</th>' : ''}${unit === 'BASC' || unit === 'IDSUCON' ? '<th>Pulang</th>' : ''}${unit === 'IDSUCON' ? '<th>Lembur</th>' : ''}<th>Status</th><th>Keterangan</th></tr>${rows.join('') || '<tr><td colspan="8">Tidak ada data.</td></tr>'}</table></div>`;
   });
-  const html = h + `<div style="margin-top:40px;text-align:right">Super Admin<br><br><br><br>(__________________)</div></body></html>`;
+  const html = h + `<div style="margin-top:40px;text-align:right">Admin<br><br><br><br>(__________________)</div></body></html>`;
   return { html, csv: lastCsv, data: lastData };
 }
 export async function buildReport(units: string[], a: string, b: string) { return (await buildAll(units, a, b)).html; }
