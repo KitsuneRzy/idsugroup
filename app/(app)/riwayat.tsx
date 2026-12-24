@@ -21,7 +21,7 @@ export default function Riwayat() {
     const { data: lr } = await supabase.from('leave_requests').select('*').eq('user_id', me.id).order('created_at', { ascending: false }).limit(20);
     const { data: fb } = await supabase.from('fine_balance').select('*').eq('user_id', me.id).maybeSingle();
     const { data: cb } = await supabase.from('cuti_balance').select('*').eq('user_id', me.id).maybeSingle();
-    const { data: cr } = await supabase.from('correction_requests').select('*').eq('user_id', me.id).order('created_at', { ascending: false }).limit(15);
+    const { data: cr } = await supabase.from('attendance_correction_requests').select('*').eq('user_id', me.id).order('submitted_at', { ascending: false }).limit(15);
     const { data: spl } = await supabase.from('warning_letters').select('*').eq('user_id', me.id).order('issued_at', { ascending: false });
     setD({ me, per, att: a.data ?? [], ds: s.data ?? [], hol: h.data ?? [], lr: lr ?? [], fb, cb, cr: cr ?? [], sp: spl ?? [] });
   })(); }, []);
@@ -60,10 +60,15 @@ export default function Riwayat() {
             <Text style={{ fontWeight: '700' }}>{({ IZIN: 'Izin', SAKIT: 'Sakit', PULANG_AWAL: 'Pulang lebih awal', CUTI: 'Cuti' } as any)[x.type]} · {x.day}</Text>
             <Text style={{ fontWeight: '700', color: x.status === 'DITOLAK' ? C.red : x.status === 'DISETUJUI' ? C.ok : '#8A5300' }}>{stageText(x.status)}{x.status === 'DITOLAK' ? ', dihitung alfa' : ''}</Text>
             {x.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {x.reject_reason}</Text>}{!!x.head_rec && <Text style={{ color: C.mut }}>Kepala unit {x.head_rec === 'MENDUKUNG' ? 'mendukung' : 'tidak mendukung'}{x.head_note ? ': ' + x.head_note : ''}</Text>}</View>)}</Card>}
-          {!!d.cr?.length && <Card><H t="Koreksi absensi saya" />{d.cr.map((x: any) => <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
-            <Text style={{ fontWeight: '700' }}>{x.work_date} · {x.kind === 'STATUS' ? `ubah status ke ${x.value}` : x.kind === 'LEMBUR' ? `lembur ${x.value} jam` : 'bebaskan denda'}</Text>
-            <Text style={{ fontWeight: '700', color: stageColor(x.status) }}>{stageText(x.status)}</Text><Text style={{ color: C.mut }}>Alasan: {x.reason}</Text>
-            {x.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {x.reject_reason}</Text>}</View>)}</Card>}
+          {!!d.cr?.length && <Card><H t="Koreksi absensi saya" />{d.cr.map((x: any) => {
+            const p = x.proposed_snapshot ?? {};
+            return <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
+              <Text style={{ fontWeight: '700' }}>{p.work_date ?? '-'} · {p.kind ?? 'Absensi'} · {p.captured_at ? hm(p.captured_at) : '-'}</Text>
+              <Text style={{ fontWeight: '700', color: stageColor(x.workflow_status) }}>{stageText(x.workflow_status)}</Text>
+              <Text style={{ color: C.mut }}>Alasan: {x.request_note ?? '-'}</Text>
+              {x.workflow_status === 'REJECTED' && <Text style={{ color: C.red }}>Alasan penolakan: {x.decision_note ?? '-'}</Text>}
+            </View>;
+          })}</Card>}
           <Card><H t="Riwayat harian" />{!rows.length && <Text style={{ color: C.mut }}>Belum ada data.</Text>}
             {[...rows].reverse().map(r => <View key={r.day} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}><Text style={{ fontWeight: '700' }}>{r.day}</Text><Text style={{ color: r.color, fontWeight: '600' }}>{r.label}</Text>{!!r.times && <Text style={{ color: C.mut }}>{r.times}</Text>}</View>)}</Card></>}
       </View>
