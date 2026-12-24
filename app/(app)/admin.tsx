@@ -217,27 +217,88 @@ const TYPE: any = { IZIN: 'Izin', SAKIT: 'Sakit', PULANG_AWAL: 'Pulang lebih awa
 const CKIND = (x: any) => (x.kind === 'STATUS' ? `ubah status ke ${x.value}` : x.kind === 'LEMBUR' ? `lembur ${x.value} jam` : 'bebaskan denda');
 // Antrean persetujuan: admin meneruskan atau menolak; manager menyetujui atau menolak
 function Pengajuan({ role }: { role: string }) {
-  const [lv, loadL] = useList('leave_requests', '*, profiles(full_name,unit)'); const [cr, loadC] = useList('correction_requests', '*, profiles(full_name,unit)'); const [pf] = useList('profiles', 'id,full_name', 'full_name');
-  const [rej, setRej] = useState<any>(null); const [flt, setFlt] = useState('Perlu keputusan');
-  const items = [...lv.map(x => ({ ...x, k: 'LEAVE' })), ...cr.map(x => ({ ...x, k: 'CORR' }))].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
-  const need = (x: any) => (role === 'MANAGER' ? x.status === 'DITERUSKAN' || x.status === 'MENUNGGU' : x.status === 'MENUNGGU'), shown = flt === 'Perlu keputusan' ? items.filter(need) : items;
-  const act = async (x: any, action: string, reason?: string) => { await supabase.rpc(x.k === 'LEAVE' ? 'decide_leave' : 'decide_correction', { p_id: x.id, p_action: action, p_reason: reason ?? null }); loadL(); loadC(); };
-  return (<><Card><H t={role === 'MANAGER' ? 'Persetujuan manager' : 'Pengajuan masuk'} /><Text style={{ color: C.mut }}>{role === 'MANAGER' ? 'Putuskan pengajuan yang sudah diteruskan admin. Yang ditolak dihitung alfa (izin, sakit, cuti, pulang awal).' : 'Teruskan pengajuan ke manager, atau tolak dengan alasan. Manager yang memutuskan akhir.'}</Text>
-    <Chips opts={['Perlu keputusan', 'Semua']} v={flt} set={setFlt} /></Card>
+  const [lv, loadL] = useList('leave_requests', '*, profiles(full_name,unit)', 'created_at');
+  const [cr, loadC] = useList('attendance_correction_requests', '*, profiles(full_name,unit)', 'submitted_at');
+  const [rej, setRej] = useState<any>(null);
+  const [flt, setFlt] = useState('Perlu keputusan');
+  const items = [
+    ...lv.map(x => ({ ...x, k: 'LEAVE' })),
+    ...cr.map(x => ({ ...x, k: 'CORR' })),
+  ].sort((a, b) => String(b.created_at ?? b.submitted_at).localeCompare(String(a.created_at ?? a.submitted_at)));
+
+  const workflow = (x: any) => x.workflow_status ?? 'PENDING_ADMIN';
+  const needsDecision = (x: any) => role === 'MANAGER'
+    ? workflow(x) === 'PENDING_MANAGER'
+    : workflow(x) === 'PENDING_ADMIN';
+  const shown = flt === 'Perlu keputusan' ? items.filter(needsDecision) : items;
+
+  const act = async (x: any, action: 'FORWARD' | 'APPROVE' | 'REJECT', note?: string) => {
+    let result: any;
+    if (x.k === 'LEAVE') {
+      result = role === 'ADMIN'
+        ? await supabase.rpc('admin_verify_leave', { p_leave_request_id: x.id, p_note: note ?? null })
+        : await supabase.rpc('manager_decide_leave', { p_leave_request_id: x.id, p_decision: action, p_note: note ?? null });
+    } else {
+      result = role === 'ADMIN'
+        ? await supabase.rpc('admin_forward_attendance_correction', { p_request_id: x.id, p_note: note ?? null })
+        : await supabase.rpc('manager_decide_attendance_correction', { p_request_id: x.id, p_decision: action, p_note: note ?? null });
+    }
+    if (result?.error) return err(result.error);
+    await Promise.all([loadL(), loadC()]);
+  };
+
+  const desc = (x: any) => {
+    if (x.k === 'LEAVE') return `${TYPE[x.type] ?? x.type} · tanggal ${x.day}`;
+    const s = x.proposed_snapshot ?? {};
+    return `Koreksi ${s.work_date ?? '-'} · ${KIND_LABEL[s.kind] ?? s.kind ?? 'absensi'}`;
+  };
+  const reason = (x: any) => x.k === 'LEAVE' ? x.reason : x.request_note;
+  const submitted = (x: any) => x.created_at ?? x.submitted_at;
+
+  return (<>
+    <Card>
+      <H t={role === 'MANAGER' ? 'Persetujuan akhir manager' : 'Verifikasi admin'} />
+      <Text style={{ color: C.mut }}>
+        {role === 'MANAGER'
+          ? 'Manager hanya dapat menyetujui atau menolak pengajuan yang sudah diverifikasi admin.'
+          : 'Admin memverifikasi dan meneruskan pengajuan ke manager. Keputusan akhir tetap berada pada manager.'}
+      </Text>
+      <Chips opts={['Perlu keputusan', 'Semua']} v={flt} set={setFlt} />
+    </Card>
     {!shown.length && <Card><Text>Tidak ada pengajuan.</Text></Card>}
-    {shown.map((x, i) => <Card key={x.k + x.id} delay={Math.min(i, 8) * 50}>
-      <Text style={{ fontWeight: '800' }}>{x.profiles?.full_name} · {x.profiles?.unit}</Text>
-      <Text>{x.k === 'LEAVE' ? `${TYPE[x.type]} · tanggal ${x.day}` : `Koreksi ${x.work_date}: ${CKIND(x)}`}</Text>
-      {x.k === 'CORR' && <Text style={{ color: C.mut }}>Diajukan oleh {pf.find(p => p.id === x.requester)?.full_name ?? '-'}</Text>}
-      <Text style={{ color: C.mut }}>Alasan: {x.reason}</Text>{!!x.attachment_path && <SignedImg bucket="attachments" path={x.attachment_path} size={120} />}
-      {!!x.head_rec && <Text style={{ fontWeight: '700', color: x.head_rec === 'MENDUKUNG' ? C.ok : C.red }}>Kepala unit {x.head_rec === 'MENDUKUNG' ? 'mendukung' : 'tidak mendukung'}{x.head_note ? ': ' + x.head_note : ''}</Text>}
-      <Text style={{ fontWeight: '700', color: stageColor(x.status) }}>{x.status === 'MENUNGGU' && role === 'MANAGER' ? 'Belum diteruskan admin' : stageText(x.status)}</Text>
-      {x.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {x.reject_reason}</Text>}
-      {role === 'ADMIN' && x.status === 'MENUNGGU' && <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn t="Teruskan ke manager" onPress={() => act(x, 'FORWARD')} /></View><View style={{ flex: 1 }}><Btn red t="Tolak" onPress={() => setRej(x)} /></View></View>}
-      {role === 'ADMIN' && x.status !== 'MENUNGGU' && <Text style={{ color: C.mut }}>{x.status === 'DITERUSKAN' ? 'Menunggu keputusan manager.' : 'Sudah diputuskan.'}</Text>}
-      {role === 'MANAGER' && <View style={{ flexDirection: 'row', gap: 8 }}>{x.status !== 'DISETUJUI' && <View style={{ flex: 1 }}><Btn t="Setujui" onPress={() => act(x, 'APPROVE')} /></View>}{x.status !== 'DITOLAK' && <View style={{ flex: 1 }}><Btn red t="Tolak" onPress={() => setRej(x)} /></View>}</View>}</Card>)}
-    {rej && <Ask title="Alasan penolakan" fields={[{ k: 'r', label: 'Tulis alasan (wajib, terlihat oleh karyawan)' }]} onClose={() => setRej(null)} onOk={v => { if (!v.r.trim()) return toast('Alasan penolakan wajib diisi', 'err'); act(rej, 'REJECT', v.r.trim()); setRej(null); }} />}</>);
+    {shown.map((x, i) => {
+      const status = workflow(x);
+      const canAct = role === 'ADMIN' ? status === 'PENDING_ADMIN' : status === 'PENDING_MANAGER';
+      return <Card key={x.k + x.id} delay={Math.min(i, 8) * 50}>
+        <Text style={{ fontWeight: '800' }}>{x.profiles?.full_name ?? 'Karyawan'} · {x.profiles?.unit ?? x.unit_code ?? '-'}</Text>
+        <Text>{desc(x)}</Text>
+        <Text style={{ color: C.mut }}>Alasan: {reason(x) ?? '-'}</Text>
+        {!!x.attachment_path && <SignedImg bucket="attachments" path={x.attachment_path} size={120} />}
+        <Text style={{ color: C.mut, fontSize: 12 }}>Diajukan {String(submitted(x) ?? '').slice(0, 16).replace('T', ' ')}</Text>
+        <Text style={{ fontWeight: '700', color: stageColor(status) }}>{stageText(status)}</Text>
+        {status === 'REJECTED' && <Text style={{ color: C.red }}>Alasan penolakan: {x.manager_decision_note ?? x.decision_note ?? x.reject_reason ?? '-'}</Text>}
+        {canAct && role === 'ADMIN' && <Btn t="Verifikasi dan teruskan ke manager" onPress={() => act(x, 'FORWARD')} />}
+        {canAct && role === 'MANAGER' && <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flex: 1 }}><Btn t="Setujui" onPress={() => act(x, 'APPROVE')} /></View>
+          <View style={{ flex: 1 }}><Btn red t="Tolak" onPress={() => setRej(x)} /></View>
+        </View>}
+        {!canAct && <Text style={{ color: C.mut }}>
+          {status === 'PENDING_HEAD' ? 'Menunggu rekomendasi kepala unit.' :
+           status === 'PENDING_ADMIN' && role === 'MANAGER' ? 'Menunggu verifikasi admin.' :
+           status === 'PENDING_MANAGER' && role === 'ADMIN' ? 'Menunggu keputusan manager.' : 'Tidak ada tindakan yang diperlukan.'}
+        </Text>}
+      </Card>;
+    })}
+    {rej && <Ask title="Alasan penolakan" fields={[{ k: 'r', label: 'Tulis alasan (wajib, terlihat oleh karyawan)' }]}
+      onClose={() => setRej(null)}
+      onOk={v => {
+        if (!v.r.trim()) return toast('Alasan penolakan wajib diisi', 'err');
+        act(rej, 'REJECT', v.r.trim());
+        setRej(null);
+      }} />}
+  </>);
 }
+const KIND_LABEL: Record<string, string> = { CHECK_IN: 'Absen masuk', MIDDAY: 'Absen siang', CHECK_OUT: 'Absen pulang' };
 function Laporan({ role }: { role: string }) {
   const [u, setU] = useState('ALL'); const [a, setA] = useState(today().slice(0, 8) + '01'); const [b, setB] = useState(today()); const [busy, setBusy] = useState(false);
   const [l, load] = useList('saved_reports', 'id,name,created_at,html');
@@ -311,12 +372,21 @@ function Lokasi() {
       <Btn soft t="Hapus" onPress={async () => { await supabase.from('locations').delete().match({ unit: x.unit, name: x.name, lat: x.lat, lng: x.lng }); load(); }} /></Card>)}</>);
 }
 function Koreksi({ role }: { role: string }) {
-  const [pf] = useList('profiles', 'id,full_name,unit,role', 'full_name'); const [cr, load] = useList('correction_requests', '*, profiles(full_name,unit)'); const [open, setOpen] = useState(false);
-  const targets = pf.filter(p => ['employee','unit_head'].includes(p.role)).map(p => ({ id: p.id, name: `${p.full_name} (${p.unit})` }));
-  return (<><Card><H t="Koreksi data absensi" /><Text style={{ color: C.mut }}>{role === 'MANAGER' ? 'Koreksi dari manager langsung berlaku dan tercatat di riwayat aktivitas.' : 'Koreksi dari admin langsung diteruskan ke manager untuk disetujui atau ditolak.'}</Text><Btn t="Ajukan koreksi" onPress={() => setOpen(true)} /></Card>
-    <Card><H t="Koreksi terbaru" />{!cr.length && <Text style={{ color: C.mut }}>Belum ada.</Text>}{cr.slice(0, 20).map(x => <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}><Text style={{ fontWeight: '700' }}>{x.profiles?.full_name} · {x.work_date} · {CKIND(x)}</Text>
-      <Text style={{ fontWeight: '700', color: stageColor(x.status) }}>{stageText(x.status)}</Text><Text style={{ color: C.mut }}>Alasan: {x.reason}</Text>{x.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {x.reject_reason}</Text>}</View>)}</Card>
-    {open && <CorrectionForm role={role} targets={targets} onClose={() => setOpen(false)} onDone={() => { setOpen(false); load(); }} />}</>);
+  const [cr] = useList('attendance_correction_requests', '*, profiles(full_name,unit)', 'submitted_at');
+  return (<>
+    <Card><H t="Riwayat koreksi absensi" /><Text style={{ color: C.mut }}>Pengajuan koreksi diproses melalui kepala unit, admin, lalu keputusan akhir manager.</Text></Card>
+    {!cr.length && <Card><Text style={{ color: C.mut }}>Belum ada pengajuan koreksi.</Text></Card>}
+    {cr.map(x => {
+      const s = x.proposed_snapshot ?? {};
+      return <Card key={x.id}>
+        <Text style={{ fontWeight: '700' }}>{x.profiles?.full_name ?? 'Karyawan'} · {x.profiles?.unit ?? x.unit_code}</Text>
+        <Text>{s.work_date ?? '-'} · {KIND_LABEL[s.kind] ?? s.kind ?? 'Absensi'} · {s.captured_at ? String(s.captured_at).slice(11,16) : '-'}</Text>
+        <Text style={{ color: C.mut }}>Alasan: {x.request_note ?? '-'}</Text>
+        <Text style={{ fontWeight: '700', color: stageColor(x.workflow_status) }}>{stageText(x.workflow_status)}</Text>
+        {!!x.decision_note && <Text style={{ color: C.red }}>Catatan keputusan: {x.decision_note}</Text>}
+      </Card>;
+    })}
+  </>);
 }
 
 function Pengumuman() {
