@@ -4,20 +4,22 @@ import { Stack, useRouter } from 'expo-router';
 import { supabase, initDevice, CONFIG_ERROR } from '../lib/supabase';
 import { setOffset, notify, ToastHost } from '../lib/ui';
 import { startNotify, stopNotify } from '../lib/notify';
-import { session as sess } from '../lib/session';
+import { session as sess, toUiRole } from '../lib/session';
 export default function Root() {
   const [ready, setReady] = useState(false); const router = useRouter();
   async function guard(session: any) {
     if (!session) { stopNotify(); router.replace('/'); return; }
     const { data: st } = await supabase.rpc('register_device', { p_label: `${Platform.OS} ${Platform.Version}` });
-    const { data: p } = await supabase.from('profiles').select('active,device_revoked,is_admin,role,unit').eq('id', session.user.id).single();
+    const { data: p } = await supabase.from('profiles').select('active,device_revoked,role,unit').eq('id', session.user.id).single();
     if (!p?.active || p.device_revoked || st !== 'APPROVED') {
-      notify('Akses ditolak', !p?.active ? 'Akun dinonaktifkan.' : p.device_revoked || st === 'REVOKED' ? 'Akses perangkat ini dicabut.' : 'Perangkat baru menunggu persetujuan Super Admin.');
+      notify('Akses ditolak', !p?.active ? 'Akun dinonaktifkan.' : p.device_revoked || st === 'REVOKED' ? 'Akses perangkat ini dicabut.' : 'Perangkat baru menunggu persetujuan Admin.');
       await supabase.auth.signOut(); return;
     }
     const { data: o } = await supabase.from('settings').select('value').eq('key', 'tz_offset').maybeSingle(); setOffset(Number(o?.value ?? 9));
-    sess.role = p.role; sess.unit = p.unit; startNotify({ id: session.user.id, role: p.role, unit: p.unit });
-    router.replace('/(app)/absen');
+    const uiRole = toUiRole(p.role);
+    sess.role = uiRole; sess.unit = p.unit;
+    startNotify({ id: session.user.id, role: uiRole, unit: p.unit });
+    router.replace(uiRole === 'ADMIN' || uiRole === 'MANAGER' ? '/(app)/admin' : '/(app)/absen');
   }
   useEffect(() => {
     if (CONFIG_ERROR) { setReady(true); return; }
