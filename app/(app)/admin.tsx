@@ -50,11 +50,11 @@ function useList(table: string, sel = '*', order = 'created_at') {
   const load = useCallback(async () => { const { data } = await supabase.from(table).select(sel).order(order, { ascending: false }); setL(data ?? []); }, []);
   useEffect(() => { load(); }, [load]); return [l, load] as const;
 }
-const ROLES = ['KARYAWAN', 'KEPALA_UNIT'];
+const ROLES = ['KARYAWAN', 'KEPALA_UNIT', 'ADMIN', 'MANAGER'];
 function Karyawan({ role }: { role: string }) {
   const [l, setL] = useState<any[]>([]);
   const [unitMap, setUnitMap] = useState<Record<string, string[]>>({});
-  const [f, setF] = useState({ username: '', full_name: '', unit_codes: ['BIRUNI'], role: 'KARYAWAN' });
+  const [f, setF] = useState({ username: '', full_name: '', unit_codes: ['BIRUNI'], role: 'KARYAWAN', password: '' });
 
   const load = useCallback(async () => {
     const [{ data: profiles, error: profileError }, { data: access, error: accessError }] = await Promise.all([
@@ -122,7 +122,8 @@ function Karyawan({ role }: { role: string }) {
       <In label="Nama lengkap" autoCapitalize="words" value={f.full_name} onChangeText={v => setF({ ...f, full_name: v })} />
       <Text style={{ fontWeight: '700' }}>Tingkat akun</Text>
       <Chips opts={ROLES.map(r => ROLE_LABEL[r])} v={ROLE_LABEL[f.role]} set={x => setF({ ...f, role: ROLES.find(r => ROLE_LABEL[r] === x)! })} />
-      <Text style={{ fontWeight: '700' }}>Unit yang ditugaskan</Text>
+      {f.role === 'MANAGER' ? <Text style={{ color: C.mut }}>Unit akun: MANAGER (tanpa absensi dan allowance).</Text> : <>
+      <Text style={{ fontWeight: '700' }}>{f.role === 'ADMIN' ? 'Unit absensi admin' : 'Unit yang ditugaskan'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {UNITS.map(code => {
           const selected = f.unit_codes.includes(code);
@@ -130,17 +131,19 @@ function Karyawan({ role }: { role: string }) {
             <Text style={{ color: selected ? '#fff' : C.pri, fontWeight: '700' }}>{selected ? '✓ ' : ''}{code}</Text>
           </Pressable>;
         })}
-      </View>
+      </View></>}
+      {(f.role === 'ADMIN' || f.role === 'MANAGER') && <In label="Password awal (minimal 6 karakter)" secureTextEntry value={f.password} onChangeText={password => setF({ ...f, password })} />}
       <Btn t="Simpan akun" onPress={async () => {
         if (!f.username.trim() || !f.full_name.trim()) return notify('Lengkapi dulu', 'Username dan nama lengkap wajib diisi.');
-        if (!f.unit_codes.length) return notify('Pilih minimal satu unit');
+        if (f.role !== 'MANAGER' && !f.unit_codes.length) return notify('Pilih minimal satu unit');
+        if ((f.role === 'ADMIN' || f.role === 'MANAGER') && f.password.length < 6) return notify('Password akun admin/manager minimal 6 karakter');
         const { data, error } = await supabase.functions.invoke('create-employee', { body: f });
         if (error) return err(error);
         if (data?.error) return toast(data.error, 'err');
-        setF({ username: '', full_name: '', unit_codes: ['BIRUNI'], role: 'KARYAWAN' });
+        setF({ username: '', full_name: '', unit_codes: ['BIRUNI'], role: 'KARYAWAN', password: '' });
         await load();
       }} />
-      <Text style={{ color: C.mut }}>Akun karyawan dan kepala unit menggunakan APP_KEY sebagai password awal. Admin dan manager tidak dibuat dari menu ini.</Text>
+      <Text style={{ color: C.mut }}>Karyawan dan kepala unit memakai APP_KEY. Admin dan manager dibuat oleh admin dengan password awal yang ditentukan saat pembuatan.</Text>
     </Card>
     {l.map(p => {
       const uiRole = toUiRole(p.role);
