@@ -7,7 +7,6 @@ import * as Sharing from 'expo-sharing';
 import { supabase } from '../../lib/supabase';
 import { buildAll } from '../../lib/report';
 import { Avatar, SignedImg, avatarUrl, useSignedUrls, Viewer } from '../../lib/media';
-import CorrectionForm from '../../lib/CorrectionForm';
 import PasswordCard from '../../lib/PasswordCard';
 import { changeAvatar } from '../../lib/avatar';
 import { ROLE_LABEL, stageColor, stageText, toUiRole, toDbRole } from '../../lib/session';
@@ -22,8 +21,18 @@ const MORE = [['Absensi saya', '🕘'], ['Periode', '🗓️'], ['Kalender', '�
 export default function Admin() {
   const router = useRouter();
   const [t, setT] = useState('Ringkasan'); const [more, setMore] = useState(false); const [me, setMe] = useState<any>(null);
-  useEffect(() => { supabase.auth.getUser().then(async ({ data: { user } }) => { const { data } = await supabase.from('profiles').select('*').eq('id', user!.id).single(); setMe(data); }); }, []);
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) { router.replace('/'); return; }
+      const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+      if (!data || !['admin', 'manager'].includes(data.role)) { router.replace('/(app)/absen'); return; }
+      if (alive) setMe(data);
+    });
+    return () => { alive = false; };
+  }, [router]);
   const role = toUiRole(me?.role ?? 'admin');
+  if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, padding: 24 }}><Skeleton /></View>;
   const mainItems = role === 'MANAGER' ? MAIN.filter(x => x.k !== 'Karyawan') : MAIN;
   const menu = role === 'MANAGER' ? MORE.filter(([k]) => k === 'Aktivitas' || k === 'Profil') : MORE;
   return (
