@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase';
 import { EmpIsland } from '../../lib/Nav';
 import { Avatar, avatarUrl } from '../../lib/media';
 import { stageColor, stageText } from '../../lib/session';
-import { Ask, Btn, Card, C, H, Hero, hm, today } from '../../lib/ui';
+import { Ask, Btn, Card, C, H, Hero, hm, today, toast } from '../../lib/ui';
 
 const TYPE: any = { IZIN: 'Izin', SAKIT: 'Sakit', PULANG_AWAL: 'Pulang lebih awal', CUTI: 'Cuti' };
 const KIND: any = { CHECK_IN: 'Absen masuk', MIDDAY: 'Absen siang', CHECK_OUT: 'Absen pulang' };
@@ -79,8 +79,7 @@ export default function Tim() {
     return s ? s.status : ci ? `Masuk ${hm(ci.captured_at)}${ci.allowance === 'LATE' ? ' (terlambat)' : ''}` : 'Belum absen';
   };
 
-  async function recommend(x: any, recommendation: 'SUPPORT' | 'NOT_SUPPORT') {
-    const note = rec?.note ?? null;
+  async function recommend(x: any, recommendation: 'SUPPORT' | 'NOT_SUPPORT', note?: string | null) {
     const result = x.k === 'LEAVE'
       ? await supabase.rpc('head_recommend_leave', {
           p_leave_request_id: x.id,
@@ -93,7 +92,6 @@ export default function Tim() {
           p_note: note,
         });
     if (result.error) {
-      const { toast } = await import('../../lib/ui');
       toast('Gagal mengirim rekomendasi: ' + result.error.message, 'err');
       return;
     }
@@ -160,7 +158,7 @@ export default function Tim() {
         title={rec.recommendation === 'SUPPORT' ? 'Mendukung pengajuan' : 'Tidak mendukung pengajuan'}
         fields={[{ k: 'n', label: 'Catatan untuk admin dan manager (boleh kosong)' }]}
         onClose={() => setRec(null)}
-        onOk={v => { setRec({ ...rec, note: v.n || null }); recommend(rec.x, rec.recommendation); }}
+        onOk={v => { const current = rec; setRec(null); recommend(current.x, current.recommendation, v.n || null); }}
       />}
     </>
   );
