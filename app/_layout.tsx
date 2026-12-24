@@ -19,7 +19,7 @@ export default function Root() {
     const uiRole = toUiRole(p.role);
     sess.role = uiRole; sess.unit = p.unit;
     startNotify({ id: session.user.id, role: uiRole, unit: p.unit });
-    router.replace(uiRole === 'ADMIN' || uiRole === 'MANAGER' ? '/(app)/admin' : '/(app)/absen');
+    router.replace(uiRole === 'MANAGER' ? '/(app)/admin' : '/(app)/absen');
   }
   useEffect(() => {
     if (CONFIG_ERROR) { setReady(true); return; }
