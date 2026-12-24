@@ -58,8 +58,8 @@ export default function Riwayat() {
           {!!d.sp?.length && <Card><H t="Surat peringatan" />{d.sp.map((x: any) => <Text key={x.id} style={{ color: C.red, fontWeight: '700' }}>SP-{x.level} · tanggal {x.work_date}</Text>)}</Card>}
           {!!d.lr?.length && <Card><H t="Pengajuan saya" />{d.lr.map((x: any) => <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
             <Text style={{ fontWeight: '700' }}>{({ IZIN: 'Izin', SAKIT: 'Sakit', PULANG_AWAL: 'Pulang lebih awal', CUTI: 'Cuti' } as any)[x.type]} · {x.day}</Text>
-            <Text style={{ fontWeight: '700', color: x.status === 'DITOLAK' ? C.red : x.status === 'DISETUJUI' ? C.ok : '#8A5300' }}>{stageText(x.status)}{x.status === 'DITOLAK' ? ', dihitung alfa' : ''}</Text>
-            {x.status === 'DITOLAK' && <Text style={{ color: C.red }}>Alasan penolakan: {x.reject_reason}</Text>}{!!x.head_rec && <Text style={{ color: C.mut }}>Kepala unit {x.head_rec === 'MENDUKUNG' ? 'mendukung' : 'tidak mendukung'}{x.head_note ? ': ' + x.head_note : ''}</Text>}</View>)}</Card>}
+            <Text style={{ fontWeight: '700', color: stageColor(x.workflow_status) }}>{stageText(x.workflow_status)}{x.workflow_status === 'REJECTED' ? ', dihitung alfa' : ''}</Text>
+            {x.workflow_status === 'REJECTED' && <Text style={{ color: C.red }}>Alasan penolakan: {x.manager_decision_note ?? x.reject_reason ?? '-'}</Text>}</View>)}</Card>}
           {!!d.cr?.length && <Card><H t="Koreksi absensi saya" />{d.cr.map((x: any) => {
             const p = x.proposed_snapshot ?? {};
             return <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
