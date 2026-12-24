@@ -212,7 +212,7 @@ function Panjar() {
   const load = useCallback(async () => { const { data } = await supabase.from('advance_balance').select('*'); setBal(Object.fromEntries((data ?? []).map((x: any) => [x.user_id, Number(x.saldo)]))); }, []);
   useEffect(() => { load(); }, [load]);
   const sel = pf.find(p => p.full_name + ' (' + p.unit + ')' === who);
-  return (<><Card><H t="Catat panjar" /><Text style={{ color: C.mut }}>Permintaan panjar dilakukan di luar aplikasi. Hanya Super Admin yang mencatat.</Text>
+  return (<><Card><H t="Catat panjar" /><Text style={{ color: C.mut }}>Permintaan panjar dilakukan di luar aplikasi. Hanya Admin yang mencatat.</Text>
     <Chips opts={pf.map(p => p.full_name + ' (' + p.unit + ')')} v={who} set={setWho} /><Chips opts={['MASUK', 'KELUAR']} v={k} set={setK} />
     <In label={k === 'MASUK' ? 'Jumlah panjar (Rp)' : 'Jumlah potongan (Rp)'} keyboardType="numeric" value={amt} onChangeText={setAmt} /><In label="Catatan" value={note} onChangeText={setNote} />
     <Btn disabled={!sel || !+amt} t="Simpan transaksi" onPress={async () => { const { error } = await supabase.from('advances').insert({ user_id: sel.id, kind: k, amount: +amt, note }); if (error) return err(error); setAmt(''); setNote(''); load(); }} /></Card>
