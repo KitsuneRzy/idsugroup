@@ -89,18 +89,18 @@ export default function CorrectionForm({ role, onClose, onDone }: {
       return toast('Format tanggal atau jam tidak valid', 'err');
     }
 
-    const proposed_snapshot = {
+    const proposed_snapshot: Record<string, unknown> = {
       work_date: workDate.trim(),
       kind,
       captured_at: capturedAt,
-      photo_path: selected.photo_path,
-      lat: selected.lat,
-      lng: selected.lng,
-      in_radius: selected.in_radius,
-      reason: selected.reason,
-      allowance: selected.allowance,
-      overtime_hours: selected.overtime_hours ?? 0,
     };
+    if (selected.photo_path) proposed_snapshot.photo_path = selected.photo_path;
+    if (selected.lat !== null) proposed_snapshot.lat = selected.lat;
+    if (selected.lng !== null) proposed_snapshot.lng = selected.lng;
+    if (selected.in_radius !== null) proposed_snapshot.in_radius = selected.in_radius;
+    if (selected.reason) proposed_snapshot.reason = selected.reason;
+    if (selected.allowance) proposed_snapshot.allowance = selected.allowance;
+    if (selected.overtime_hours !== null) proposed_snapshot.overtime_hours = selected.overtime_hours;
 
     setBusy(true);
     const { error } = await supabase.from('attendance_correction_requests').insert({
