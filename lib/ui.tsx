@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { View, Text, Pressable, TextInput, Modal, ScrollView, StyleSheet, TextInputProps, Alert, Platform, Animated, Dimensions, Image } from 'react-native';
 export const G = ['#2B3FD6', '#4338CA', '#0E8F86'] as const;
 export const C = { pri: '#2B3FD6', bg: '#F1F4FB', line: '#D8DEE5', mut: '#5B6773', red: '#C62828', ok: '#17724F', soft: '#E8ECFF' };
-export let TZ_OFFSET = 9; // WIT; diatur Super Admin > Pengaturan
+export let TZ_OFFSET = 9; // WIT; diatur Admin > Pengaturan
 export const setOffset = (n: number) => { TZ_OFFSET = n; };
 // Pesan dan konfirmasi yang jalan di HP maupun di browser (Alert.alert tidak muncul di browser)
 export const notify = (t: string, m?: string) => { if (Platform.OS === 'web') window.alert(m ? `${t}\n${m}` : t); else Alert.alert(t, m); };
