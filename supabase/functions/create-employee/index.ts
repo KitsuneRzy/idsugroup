@@ -37,7 +37,6 @@ Deno.serve(async (req) => {
     const rawRole = String(body.role ?? 'employee').trim().toLowerCase();
     const roleMap: Record<string, string> = {
       employee: 'employee', karyawan: 'employee',
-      unit_head: 'unit_head', kepala_unit: 'unit_head',
       admin: 'admin', manager: 'manager',
     };
     const role = roleMap[rawRole];
@@ -46,7 +45,7 @@ Deno.serve(async (req) => {
       return json({ error: 'Username harus 3–32 karakter: huruf kecil, angka, titik, garis bawah, atau tanda hubung' }, 400);
     }
     if (!fullName) return json({ error: 'Nama lengkap wajib diisi' }, 400);
-    if (!role) return json({ error: 'Tingkat akun tidak valid' }, 400);
+    if (!role || role === 'unit_head') return json({ error: 'Tingkat akun tidak valid. Gunakan employee, admin, atau manager.' }, 400);
 
     let unitCodes: string[];
     if (role === 'manager') {
