@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, TextInput } from 'react-native';
 import { supabase } from './supabase';
 import { Btn, Card, H, C, toast } from './ui';
 import PasswordCard from './PasswordCard';
@@ -62,7 +62,7 @@ export default function ProfileSettings({ role }: { role: string }) {
       <Text style={{ color: C.mut, fontSize: 12 }}>Username hanya boleh huruf kecil, angka, titik, garis bawah, atau tanda hubung (3–30 karakter).</Text>
       <Btn disabled={busy} t={busy ? 'Menyimpan…' : 'Simpan perubahan profil'} onPress={saveProfile} />
     </Card>
-    {isEmployee ? {enabled ? <>
+    {isEmployee ? (enabled ? <>
       <Card>
         <H t="Keamanan akun" />
         <Text style={{ color: C.mut }}>Password sudah aktif. Jika masih memakai password awal, segera ganti dengan password pribadi.</Text>
@@ -73,7 +73,7 @@ export default function ProfileSettings({ role }: { role: string }) {
         <Text style={{ color: C.mut }}>Aktifkan password agar akun dapat masuk menggunakan password. Password awal: 123456.</Text>
         <Text style={{ color: '#A15C00', fontWeight: '700' }}>Catatan: setelah diaktifkan, segera ubah password awal 123456 melalui menu ini.</Text>
         <Btn disabled={busy} t={busy ? 'Mengaktifkan…' : 'Aktifkan password'} onPress={enablePassword} />
-    </Card>} : <PasswordCard />}
+    </Card>) : <PasswordCard />}
   </>;
 }
 
