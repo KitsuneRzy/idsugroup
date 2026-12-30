@@ -40,7 +40,7 @@ export default function Admin() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Hero name={me?.full_name ?? 'Akun'} avatarUri={avatarUrl(me?.avatar_path)} sub={`${ROLE_LABEL[role]} · semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 130 }}>
-        {t === 'Ringkasan' && <Ringkasan />}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
+        {t === 'Ringkasan' && (role === 'MANAGER' ? <ManagerDashboard /> : <Ringkasan />)}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
         {t === 'Periode' && <Periode />}{t === 'Kalender' && <Kalender />}{t === 'Panjar' && <Panjar />}{t === 'Denda' && <Denda />}{t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat />}
         {t === 'Koreksi' && <Koreksi role={role} />}{t === 'Pengumuman' && <Pengumuman />}{t === 'Perangkat' && <Perangkat />}{t === 'Lokasi' && <Lokasi />}{t === 'Pengaturan' && <Pengaturan />}
         {t === 'Aktivitas' && <Aktivitas />}{t === 'Profil' && <ProfilStaff />}
@@ -394,6 +394,97 @@ function Laporan({ role }: { role: string }) {
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn t="Cetak" onPress={() => printSaved(r.html)} /></View><View style={{ flex: 1 }}><Btn soft t="Simpan PDF" onPress={() => pdf(r.html)} /></View>
         {role === 'ADMIN' && <Pressable onPress={async () => { await supabase.from('saved_reports').delete().eq('id', r.id); load(); }} style={{ justifyContent: 'center' }}><Text style={{ color: C.red }}>Hapus</Text></Pressable>}</View></View>)}</Card></>);
 }
+function ManagerDashboard() {
+  const [profiles, setProfiles] = useState<any[]>([]);
+  const [attendance, setAttendance] = useState<any[]>([]);
+  const [pending, setPending] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [errorText, setErrorText] = useState('');
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(today() + 'T12:00:00');
+    d.setDate(d.getDate() - (6 - i));
+    return d.toISOString().slice(0, 10);
+  });
+  const load = useCallback(async () => {
+    setLoading(true); setErrorText('');
+    const [p, a, lv, cr] = await Promise.all([
+      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt').eq('active', true).neq('role', 'manager'),
+      supabase.from('attendance').select('user_id,work_date,kind,allowance').gte('work_date', days[0]).lte('work_date', days[6]),
+      supabase.from('leave_requests').select('id').eq('workflow_status', 'PENDING_MANAGER'),
+      supabase.from('attendance_correction_requests').select('id').eq('workflow_status', 'PENDING_MANAGER')
+    ]);
+    const failed = [p.error, a.error, lv.error, cr.error].find(Boolean);
+    if (failed) setErrorText(failed.message);
+    setProfiles(p.data ?? []); setAttendance(a.data ?? []);
+    setPending((lv.data?.length ?? 0) + (cr.data?.length ?? 0));
+    setLoading(false);
+  }, [days.join('|')]);
+  useEffect(() => { void load(); }, [load]);
+  const eligible = profiles.filter(x => !(x.unit === 'IDSUCON' && x.is_head && x.exempt));
+  const todayRows = attendance.filter(x => x.work_date === today() && x.kind === 'CHECK_IN');
+  const presentIds = new Set(todayRows.map(x => x.user_id));
+  const present = presentIds.size;
+  const late = todayRows.filter(x => x.allowance === 'LATE').length;
+  const pct = eligible.length ? Math.round(present / eligible.length * 100) : 0;
+  const trend = days.map(day => {
+    const ids = new Set(attendance.filter(x => x.work_date === day && x.kind === 'CHECK_IN').map(x => x.user_id));
+    const total = eligible.length ? Math.round(ids.size / eligible.length * 100) : 0;
+    return { day, value: total, count: ids.size };
+  });
+  const units = [...new Set(eligible.map(x => x.unit).filter(Boolean))].sort().map(unit => {
+    const members = eligible.filter(x => x.unit === unit);
+    const count = new Set(todayRows.filter(x => members.some(p => p.id === x.user_id)).map(x => x.user_id)).size;
+    return { unit, total: members.length, count, rate: members.length ? Math.round(count / members.length * 100) : 0 };
+  });
+  const maxTrend = Math.max(10, ...trend.map(x => x.value));
+  return (<>
+    <View style={{ backgroundColor: '#101A43', borderRadius: 26, padding: 20, gap: 12, overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <View style={{ flex: 1, gap: 4 }}><Text style={{ color: '#AAB8F5', fontSize: 11, fontWeight: '800', letterSpacing: 1.4 }}>EXECUTIVE OVERVIEW</Text><Text style={{ color: '#fff', fontSize: 23, fontWeight: '900' }}>Dashboard Manager</Text><Text style={{ color: '#C5CFF0', fontSize: 12 }}>{today()} · Pemantauan seluruh unit</Text></View>
+        <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: '#FFFFFF18', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 25 }}>📈</Text></View>
+      </View>
+      <View style={{ height: 1, backgroundColor: '#FFFFFF24' }} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <View><Text style={{ color: '#B8C4EA', fontSize: 12 }}>Kehadiran hari ini</Text><Text style={{ color: '#fff', fontSize: 38, fontWeight: '900' }}>{loading ? '—' : pct + '%'}</Text></View>
+        <View style={{ alignItems: 'flex-end' }}><Text style={{ color: '#B8C4EA', fontSize: 11 }}>Karyawan hadir</Text><Text style={{ color: '#fff', fontSize: 18, fontWeight: '800' }}>{present} / {eligible.length}</Text></View>
+      </View>
+      <View style={{ height: 9, backgroundColor: '#FFFFFF24', borderRadius: 9, overflow: 'hidden' }}><View style={{ width: pct + '%', height: 9, borderRadius: 9, backgroundColor: '#53D6B1' }} /></View>
+    </View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={eligible.length} label="Total karyawan aktif" color={C.pri} /></View>
+      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={present} label="Sudah absen masuk" color={C.ok} /></View>
+      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={eligible.length - present} label="Belum absen" color="#A66B00" /></View>
+      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={pending} label="Menunggu keputusan" color={C.red} /></View>
+    </View>
+    <Card><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><H t="Tren kehadiran 7 hari" /><Text style={{ color: C.mut, fontSize: 11 }}>Persentase</Text></View>
+      <View style={{ height: 150, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', gap: 7, paddingTop: 12 }}>
+        {trend.map((x, i) => <View key={x.day} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 5 }}>
+          <Text style={{ color: C.mut, fontSize: 10, fontWeight: '700' }}>{x.value}%</Text>
+          <View style={{ width: '72%', height: Math.max(5, x.value / maxTrend * 92) + '%', minHeight: 5, backgroundColor: i === 6 ? '#159B83' : '#6378D8', borderRadius: 7 }} />
+          <Text style={{ color: C.mut, fontSize: 10 }}>{x.day.slice(8)}</Text>
+        </View>)}
+      </View>
+      <Text style={{ color: C.mut, fontSize: 11 }}>Jumlah karyawan yang melakukan absen masuk dibandingkan total karyawan aktif.</Text>
+    </Card>
+    <Card><H t="Performa kehadiran per unit" />
+      {!units.length && <Text style={{ color: C.mut }}>Belum ada data unit.</Text>}
+      {units.map(u => <View key={u.unit} style={{ gap: 6, paddingVertical: 9, borderTopWidth: 1, borderColor: C.line }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: '#18213A', fontWeight: '800' }}>{u.unit}</Text><Text style={{ color: C.mut, fontSize: 12 }}>{u.count}/{u.total} · {u.rate}%</Text></View>
+        <View style={{ height: 9, backgroundColor: C.soft, borderRadius: 9, overflow: 'hidden' }}><View style={{ height: 9, width: u.rate + '%', backgroundColor: u.rate >= 90 ? '#159B83' : u.rate >= 70 ? '#D59A28' : '#D65B5B', borderRadius: 9 }} /></View>
+      </View>)}
+    </Card>
+    <Card><H t="Ringkasan operasional" />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}><Text style={{ color: C.mut }}>Karyawan terlambat hari ini</Text><Text style={{ color: late ? C.red : C.ok, fontWeight: '800' }}>{late}</Text></View>
+      <View style={{ height: 1, backgroundColor: C.line }} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}><Text style={{ color: C.mut }}>Total unit terpantau</Text><Text style={{ fontWeight: '800' }}>{units.length}</Text></View>
+      <View style={{ height: 1, backgroundColor: C.line }} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}><Text style={{ color: C.mut }}>Pengajuan menunggu manager</Text><Text style={{ color: pending ? C.red : C.ok, fontWeight: '800' }}>{pending}</Text></View>
+    </Card>
+    {!!errorText && <Card><Text style={{ color: C.red }}>Sebagian data tidak berhasil dimuat: {errorText}</Text></Card>}
+    <Btn soft t="Muat ulang dashboard" onPress={load} />
+  </>);
+}
+
 function Ringkasan() {
   const [l, setL] = useState<any[]>([]); const [miss, setMiss] = useState<any[]>([]); const [elig, setElig] = useState(0); const [off, setOff] = useState<string | null>(null); const [loading, setLoading] = useState(true); const [img, setImg] = useState<string | null>(null);
   const load = useCallback(async () => {
