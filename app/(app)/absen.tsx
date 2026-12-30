@@ -28,7 +28,7 @@ export default function Absen() {
   const [grp, setGrp] = useState<null | Kind>(null); const [roster, setRoster] = useState<any[] | null>(null); const [shotG, setShotG] = useState<any>(null);
   const [more, setMore] = useState(false); const [corr, setCorr] = useState(false); const [, tick] = useState(0);
   const [cuti, setCuti] = useState<any>(null); const [quota, setQuota] = useState<any>(null); const [fineBal, setFineBal] = useState<any>(null); const [sp, setSp] = useState<any>(null); const [fineCfg, setFineCfg] = useState({ t1: 10000, t2: 25000, t3: 50000 });
-  useEffect(() => { const i = setInterval(() => tick(x => x + 1), 15000); return () => clearInterval(i); }, []); const [ask, setAsk] = useState<null | 'izin' | 'sakit' | 'awal' | 'cuti'>(null); const [perm, askPerm] = useCameraPermissions(); const ref = useRef<CameraView>(null);
+  useEffect(() => { const i = setInterval(() => tick(x => x + 1), 15000); return () => clearInterval(i); }, []); const [ask, setAsk] = useState<null | 'izin' | 'sakit' | 'awal' | 'cuti' | 'keluar'>(null); const [perm, askPerm] = useCameraPermissions(); const ref = useRef<CameraView>(null);
 
   const load = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -137,7 +137,7 @@ export default function Absen() {
           const { error } = await supabase.rpc('record_group', { p_kind: grp, p_captured: shotG.at.toISOString(), p_photo: path, p_lat: shotG.lat, p_lng: shotG.lng, p_ids: ids });
           if (error) throw error; setRoster(null); setGrp(null); load(); } catch (e: any) { notify('Gagal', e.message); } }} />}
       <Modal visible={more} transparent animationType="fade"><View style={s.ov}><View style={s.sheet}>
-        <Btn soft t="Ajukan izin" onPress={() => { setMore(false); setAsk('izin'); }} />{me.unit === 'BIRUNI' && <Btn soft t="Ajukan cuti" onPress={() => { setMore(false); setAsk('cuti'); }} />}<Btn soft t="Ajukan sakit" onPress={() => { setMore(false); setAsk('sakit'); }} />
+        <Btn soft t="Ajukan izin" onPress={() => { setMore(false); setAsk('izin'); }} /><Btn soft t="Ajukan izin keluar kantor · selfie + GPS wajib" onPress={() => { setMore(false); setAsk('keluar'); }} />{me.unit === 'BIRUNI' && <Btn soft t="Ajukan cuti" onPress={() => { setMore(false); setAsk('cuti'); }} />}<Btn soft t="Ajukan sakit" onPress={() => { setMore(false); setAsk('sakit'); }} />
         <Btn soft t="Ajukan pulang lebih awal" onPress={() => { setMore(false); setAsk('awal'); }} /><Btn soft t="Ajukan koreksi absensi" onPress={() => { setMore(false); setCorr(true); }} /><Btn t="Tutup" onPress={() => setMore(false)} /></View></View></Modal>
       {corr && <CorrectionForm role={toUiRole(me.role)} targets={[{ id: me.id, name: me.full_name }]} onClose={() => setCorr(false)} onDone={() => { setCorr(false); load(); }} />}
       {ask && <LeaveForm kind={ask} onClose={() => setAsk(null)} onDone={() => { setAsk(null); load(); }} />}
