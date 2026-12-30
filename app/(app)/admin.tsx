@@ -385,12 +385,36 @@ function Laporan({ role }: { role: string }) {
     catch (e: any) { err(e); }
     finally { setBusy(false); }
   }
-  const pdf = async (html: string) => {
+  const pdf = async (html: string, reportName = 'Laporan Absensi IDSU Group') => {
     setBusy(true);
     try {
       if (!html?.trim()) throw new Error('Isi laporan kosong atau tidak tersedia. Buat ulang laporan terlebih dahulu.');
-      if (Platform.OS === 'web') prepareBrowserPrint(html);
-      else {
+      if (Platform.OS === 'web') {
+        // Generate a real PDF file in the browser and download it directly.
+        const mod: any = await import('html2pdf.js');
+        const html2pdf = mod.default || mod;
+        const parsed = new DOMParser().parseFromString(html, 'text/html');
+        const wrapper = document.createElement('div');
+        wrapper.style.width = '190mm';
+        wrapper.style.padding = '0';
+        parsed.head.querySelectorAll('style').forEach(s => wrapper.appendChild(s.cloneNode(true)));
+        Array.from(parsed.body.childNodes).forEach(n => wrapper.appendChild(n.cloneNode(true)));
+        document.body.appendChild(wrapper);
+        try {
+          const filename = (reportName || 'Laporan Absensi IDSU Group')
+            .replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\\s+/g, '_') + '.pdf';
+          await html2pdf().set({
+            margin: 8,
+            filename,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, logging: false },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+            pagebreak: { mode: ['css', 'legacy'] }
+          }).from(wrapper).save();
+        } finally {
+          wrapper.remove();
+        }
+      } else {
         const { uri } = await Print.printToFileAsync({ html });
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Simpan atau bagikan laporan PDF' });
       }
@@ -412,7 +436,7 @@ function Laporan({ role }: { role: string }) {
     <Btn disabled={busy} t="Ekspor ke Excel (.xlsx)" onPress={xl} /></Card>
     <Card><H t="Laporan tersimpan" />{!l.length && <Text>Belum ada.</Text>}{l.map(r => <View key={r.id} style={{ gap: 6, borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
       <Text style={{ fontWeight: '600' }}>{r.name}</Text><Text style={{ color: C.mut }}>Disimpan {String(r.created_at).slice(0, 10)}</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn disabled={busy} t="Cetak" onPress={() => printSaved(r.html)} /></View><View style={{ flex: 1 }}><Btn disabled={busy} soft t="Simpan PDF" onPress={() => pdf(r.html)} /></View>
+      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn disabled={busy} t="Cetak" onPress={() => printSaved(r.html)} /></View><View style={{ flex: 1 }}><Btn disabled={busy} soft t="Simpan PDF" onPress={() => pdf(r.html, r.name)} /></View>
         {role === 'ADMIN' && <Pressable onPress={async () => { const { error } = await supabase.from('saved_reports').delete().eq('id', r.id); if (error) return err(error); await load(); }} style={{ justifyContent: 'center' }}><Text style={{ color: C.red }}>Hapus</Text></Pressable>}</View></View>)}</Card></>);
 }
 function ManagerDashboard() {
