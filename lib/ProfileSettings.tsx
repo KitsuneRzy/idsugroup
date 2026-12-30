@@ -14,14 +14,13 @@ export default function ProfileSettings({ role }: { role: string }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [{ data: { user } }, { data: profile }] = await Promise.all([
-        supabase.auth.getUser(),
-        supabase.from('profiles').select('full_name,username').single(),
-      ]);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data: profile } = await supabase.from('profiles').select('full_name,username').eq('id', user.id).single();
       if (!alive) return;
       setFullName(profile?.full_name ?? '');
       setUsername(profile?.username ?? '');
-      setEnabled(user?.user_metadata?.password_enabled === true);
+      setEnabled(user.user_metadata?.password_enabled === true);
     })();
     return () => { alive = false; };
   }, []);
@@ -63,17 +62,18 @@ export default function ProfileSettings({ role }: { role: string }) {
       <Text style={{ color: C.mut, fontSize: 12 }}>Username hanya boleh huruf kecil, angka, titik, garis bawah, atau tanda hubung (3–30 karakter).</Text>
       <Btn disabled={busy} t={busy ? 'Menyimpan…' : 'Simpan perubahan profil'} onPress={saveProfile} />
     </Card>
-    {isEmployee ? <Card>
-      <H t="Keamanan akun" />
-      {enabled ? <>
+    {isEmployee ? {enabled ? <>
+      <Card>
+        <H t="Keamanan akun" />
         <Text style={{ color: C.mut }}>Password sudah aktif. Jika masih memakai password awal, segera ganti dengan password pribadi.</Text>
-        <PasswordCard />
-      </> : <>
+      </Card>
+      <PasswordCard />
+    </> : <Card>
+      <H t="Keamanan akun" />
         <Text style={{ color: C.mut }}>Aktifkan password agar akun dapat masuk menggunakan password. Password awal: 123456.</Text>
         <Text style={{ color: '#A15C00', fontWeight: '700' }}>Catatan: setelah diaktifkan, segera ubah password awal 123456 melalui menu ini.</Text>
         <Btn disabled={busy} t={busy ? 'Mengaktifkan…' : 'Aktifkan password'} onPress={enablePassword} />
-      </>}
-    </Card> : <PasswordCard />}
+    </Card>} : <PasswordCard />}
   </>;
 }
 
