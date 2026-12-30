@@ -244,7 +244,7 @@ const CKIND = (x: any) => (x.kind === 'STATUS' ? `ubah status ke ${x.value}` : x
 // Antrean persetujuan: admin meneruskan atau menolak; manager menyetujui atau menolak
 function Pengajuan({ role }: { role: string }) {
   const [lv, loadL] = useList('leave_requests', '*, profiles(full_name,unit)', 'created_at');
-  const [cr, loadC] = useList('attendance_correction_requests', '*, profiles(full_name,unit)', 'submitted_at');
+  const [cr, loadC] = useList('attendance_correction_requests', '*, profiles!attendance_correction_requests_user_id_fkey(full_name,unit)', 'submitted_at');
   const [rej, setRej] = useState<any>(null);
   const [flt, setFlt] = useState('Perlu keputusan');
   const items = [
