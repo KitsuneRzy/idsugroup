@@ -34,14 +34,6 @@ export default function Root({ children }: { children: ReactNode }) {
             user-select: none !important;
           }
 
-          button, a, input, textarea, select,
-          [role="button"], [role="link"], [role="switch"],
-          [role="checkbox"], [role="radio"],
-          [contenteditable="true"],
-          [tabindex]:not([tabindex="-1"]) {
-            pointer-events: auto !important;
-          }
-
           button, a, select,
           [role="button"], [role="link"], [role="switch"],
           [role="checkbox"], [role="radio"],
