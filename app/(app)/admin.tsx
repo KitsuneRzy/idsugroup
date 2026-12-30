@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { View, Text, ScrollView, Switch, Alert, Pressable, Modal, Image, Share } from 'react-native';
+import { View, Text, ScrollView, Switch, Alert, Pressable, Modal, Image, Share, Linking } from 'react-native';
 import * as Location from 'expo-location';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -239,7 +239,7 @@ function Panjar() {
     <Btn disabled={!sel || !+amt} t="Simpan transaksi" onPress={async () => { const { error } = await supabase.from('advances').insert({ user_id: sel.id, kind: k, amount: +amt, note }); if (error) return err(error); setAmt(''); setNote(''); load(); }} /></Card>
     <Card><H t="Saldo panjar" />{pf.map(p => <View key={p.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>{p.full_name}</Text><Text style={{ fontWeight: '700' }}>{rp(bal[p.id] ?? 0)}</Text></View>)}</Card></>);
 }
-const TYPE: any = { IZIN: 'Izin', SAKIT: 'Sakit', PULANG_AWAL: 'Pulang lebih awal', CUTI: 'Cuti' };
+const TYPE: any = { IZIN: 'Izin', SAKIT: 'Sakit', PULANG_AWAL: 'Pulang lebih awal', CUTI: 'Cuti', IZIN_KELUAR_KANTOR: 'Izin keluar kantor' };
 const CKIND = (x: any) => (x.kind === 'STATUS' ? `ubah status ke ${x.value}` : x.kind === 'LEMBUR' ? `lembur ${x.value} jam` : 'bebaskan denda');
 // Antrean persetujuan: admin meneruskan atau menolak; manager menyetujui atau menolak
 function Pengajuan({ role }: { role: string }) {
@@ -300,6 +300,14 @@ function Pengajuan({ role }: { role: string }) {
         <Text>{desc(x)}</Text>
         <Text style={{ color: C.mut }}>Alasan: {reason(x) ?? '-'}</Text>
         {!!x.attachment_path && <SignedImg bucket="attachments" path={x.attachment_path} size={120} />}
+        {x.type === 'IZIN_KELUAR_KANTOR' && x.location_lat != null && x.location_lng != null && <View style={{ backgroundColor: '#E7F5EC', borderRadius: 12, padding: 12, gap: 5 }}>
+          <Text style={{ fontWeight: '800', color: '#17724F' }}>📍 Lokasi selfie izin keluar kantor</Text>
+          <Text>Latitude: {Number(x.location_lat).toFixed(6)} · Longitude: {Number(x.location_lng).toFixed(6)}</Text>
+          {!!x.location_captured_at && <Text style={{ color: C.mut, fontSize: 12 }}>GPS direkam: {String(x.location_captured_at).replace('T', ' ').slice(0, 19)}</Text>}
+          <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps?q=${x.location_lat},${x.location_lng}`)}>
+            <Text style={{ color: C.pri, fontWeight: '800' }}>Buka lokasi di Google Maps ↗</Text>
+          </Pressable>
+        </View>}
         <Text style={{ color: C.mut, fontSize: 12 }}>Diajukan {String(submitted(x) ?? '').slice(0, 16).replace('T', ' ')}</Text>
         <Text style={{ fontWeight: '700', color: stageColor(status) }}>{stageText(status)}</Text>
         {status === 'REJECTED' && <Text style={{ color: C.red }}>Alasan penolakan: {x.manager_decision_note ?? x.decision_note ?? x.reject_reason ?? '-'}</Text>}
