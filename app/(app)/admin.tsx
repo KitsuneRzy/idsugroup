@@ -34,7 +34,8 @@ export default function Admin() {
   const role = toUiRole(me?.role ?? 'admin');
   if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, padding: 24 }}><Skeleton /></View>;
   const mainItems = MAIN;
-  const menu = MORE;
+  const managerHidden = ['Absensi saya', 'Lokasi', 'Koreksi', 'Denda', 'Cuti', 'Kalender', 'Periode'];
+  const menu = role === 'MANAGER' ? MORE.filter(([k]) => !managerHidden.includes(k)) : MORE;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Hero name={me?.full_name ?? 'Akun'} avatarUri={avatarUrl(me?.avatar_path)} sub={`${ROLE_LABEL[role]} · semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
