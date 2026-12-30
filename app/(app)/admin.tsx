@@ -666,16 +666,47 @@ function CutiAdmin() {
       <Btn disabled={!sel || !+delta} t="Simpan penyesuaian" onPress={async () => { const { error } = await supabase.from('cuti_adjust').insert({ user_id: sel.id, year: wib().getUTCFullYear(), delta: Math.trunc(+delta), note }); if (error) return; setDelta(''); setNote(''); load(); }} /></Card></>);
 }
 
-const TBL: any = { leave_requests: 'pengajuan', correction_requests: 'koreksi absensi', day_status: 'status harian', attendance: 'data absensi', periods: 'periode', holidays: 'kalender', advances: 'panjar', fine_ledger: 'catatan denda', cuti_adjust: 'jatah cuti', settings: 'pengaturan', locations: 'lokasi', announcements: 'pengumuman', devices: 'perangkat', profiles: 'akun', warning_letters: 'surat peringatan' };
+const TBL: any = { attendance_correction_requests: 'koreksi absensi', leave_requests: 'pengajuan', correction_requests: 'koreksi absensi', day_status: 'status harian', attendance: 'data absensi', periods: 'periode', holidays: 'kalender', advances: 'panjar', fine_ledger: 'catatan denda', cuti_adjust: 'jatah cuti', settings: 'pengaturan', locations: 'lokasi', announcements: 'pengumuman', devices: 'perangkat', profiles: 'akun', warning_letters: 'surat peringatan' };
 const VERB: any = { INSERT: 'menambah', UPDATE: 'mengubah', DELETE: 'menghapus' };
 function Aktivitas() {
-  const [l, setL] = useState<any[]>([]); const [pf] = useList('profiles', 'id,full_name', 'full_name'); const [loading, setLoading] = useState(true);
-  const load = useCallback(async () => { setLoading(true); const { data } = await supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(150); setL(data ?? []); setLoading(false); }, []);
-  useEffect(() => { load(); }, [load]);
-  return (<><Btn soft t="Muat ulang" onPress={load} />{loading ? <><Skeleton h={70} /><Skeleton h={70} /></> : <Card><H t="Riwayat aktivitas admin dan karyawan" />{!l.length && <Text style={{ color: C.mut }}>Belum ada aktivitas.</Text>}
-    {l.map(x => { const [op, tb] = String(x.action).split(' '); return <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
-      <Text style={{ fontWeight: '700' }}>{pf.find(p => p.id === x.actor)?.full_name ?? 'Akun'} ({ROLE_LABEL[x.role] ?? x.role}) {VERB[op] ?? op} {TBL[tb] ?? tb}</Text>
-      <Text style={{ color: C.mut, fontSize: 12 }}>{fdt(x.created_at)} · {String(x.detail).slice(0, 110)}</Text></View>; })}</Card>}</>);
+  const [l, setL] = useState<any[]>([]);
+  const [pf] = useList('profiles', 'id,full_name', 'full_name');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from('activity_log').select('*').order('created_at', { ascending: false }).limit(300);
+    if (error) {
+      setL([]);
+      setLoadError(error.message || 'Tidak dapat mengambil riwayat aktivitas.');
+    } else {
+      setL(data ?? []);
+      setLoadError('');
+    }
+    setLoading(false);
+  }, []);
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => { void load(); }, 30000);
+    return () => clearInterval(timer);
+  }, [load]);
+  return (<>
+    <Btn soft t="Muat ulang" onPress={load} />
+    {loading ? <><Skeleton h={70} /><Skeleton h={70} /></> : loadError
+      ? <Card><H t="Riwayat aktivitas" /><Text style={{ color: C.red }}>Gagal memuat aktivitas: {loadError}</Text><Btn t="Coba lagi" onPress={load} /></Card>
+      : <Card><H t="Riwayat aktivitas admin dan karyawan" />
+        {!l.length && <Text style={{ color: C.mut }}>Belum ada aktivitas yang tercatat. Aktivitas baru akan muncul otomatis saat data dibuat, diubah, atau dihapus.</Text>}
+        {l.map(x => {
+          const [op, tb] = String(x.action ?? '').split(' ');
+          const actor = pf.find(p => p.id === x.actor)?.full_name ?? (x.actor ? 'Akun' : 'Sistem');
+          const role = ROLE_LABEL[x.role] ?? x.role ?? 'Sistem';
+          return <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8, paddingBottom: 4, gap: 3 }}>
+            <Text style={{ fontWeight: '700' }}>{actor} ({role}) {VERB[op] ?? op ?? 'melakukan aktivitas'} {TBL[tb] ?? tb ?? ''}</Text>
+            <Text style={{ color: C.mut, fontSize: 12 }}>{x.created_at ? fdt(x.created_at) : '-'} · {String(x.detail ?? '-').slice(0, 180)}</Text>
+          </View>;
+        })}
+      </Card>}
+  </>);
 }
 function ProfilStaff() {
   const [me, setMe] = useState<any>(null); const [busy, setBusy] = useState(false);
