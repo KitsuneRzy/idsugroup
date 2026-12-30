@@ -59,7 +59,7 @@ function useList(table: string, sel = '*', order = 'created_at') {
   const load = useCallback(async () => { const { data } = await supabase.from(table).select(sel).order(order, { ascending: false }); setL(data ?? []); }, []);
   useEffect(() => { load(); }, [load]); return [l, load] as const;
 }
-const ROLES = ['KARYAWAN', 'KEPALA_UNIT', 'ADMIN', 'MANAGER'];
+const ROLES = ['KARYAWAN', 'ADMIN', 'MANAGER'];
 function Karyawan({ role }: { role: string }) {
   const [l, setL] = useState<any[]>([]);
   const [unitMap, setUnitMap] = useState<Record<string, string[]>>({});
@@ -152,7 +152,7 @@ function Karyawan({ role }: { role: string }) {
         setF({ username: '', full_name: '', unit_codes: ['BIRUNI'], role: 'KARYAWAN', password: '' });
         await load();
       }} />
-      <Text style={{ color: C.mut }}>Karyawan dan kepala unit memakai APP_KEY. Admin dan manager dibuat oleh admin dengan password awal yang ditentukan saat pembuatan.</Text>
+      <Text style={{ color: C.mut }}>Karyawan menggunakan akun karyawan. Admin memverifikasi pengajuan dan meneruskannya kepada manager untuk keputusan akhir.</Text>
     </Card>
     {l.map(p => {
       const uiRole = toUiRole(p.role);
@@ -180,7 +180,7 @@ function Karyawan({ role }: { role: string }) {
             </View>
             <Chips opts={ROLES.map(r => ROLE_LABEL[r])} v={ROLE_LABEL[uiRole]} set={x => upd(p.id, { role: ROLES.find(r => ROLE_LABEL[r] === x) })} />
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Akun aktif</Text><Switch value={p.active} onValueChange={v => upd(p.id, { active: v })} /></View>
-            {uiRole === 'KEPALA_UNIT' && <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text>Bebas absensi harian</Text><Switch value={p.exempt} onValueChange={v => upd(p.id, { exempt: v })} /></View>}
+            
             <Btn soft t="Hapus akun" onPress={() => rm(p)} />
             <Btn soft={p.device_revoked} red={!p.device_revoked} t={p.device_revoked ? 'Pulihkan akses perangkat' : 'Cabut akses perangkat'} onPress={() => upd(p.id, { device_revoked: !p.device_revoked })} />
           </>}
