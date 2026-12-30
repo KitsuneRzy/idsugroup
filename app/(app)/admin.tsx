@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { View, Text, ScrollView, Switch, Alert, Pressable, Modal, Image, Share, Linking, Platform } from 'react-native';
+import { View, Text, ScrollView, Switch, Alert, Pressable, Modal, Image, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -338,17 +338,33 @@ function Laporan({ role }: { role: string }) {
   const [u, setU] = useState('ALL'); const [a, setA] = useState(today().slice(0, 8) + '01'); const [b, setB] = useState(today()); const [busy, setBusy] = useState(false);
   const [l, load] = useList('saved_reports', 'id,name,created_at,html');
   const units = () => u === 'ALL' ? UNITS : [u];
-  const prepareBrowserPrint = (html: string, target: Window | null) => {
-    if (!target) throw new Error('Jendela cetak diblokir browser. Izinkan pop-up untuk website IDSU Absensi lalu coba lagi.');
-    target.document.open();
-    target.document.write(html);
-    target.document.close();
-    target.document.title = 'Laporan Absensi IDSU Group';
-    target.focus();
-    target.setTimeout(() => target.print(), 700);
+  // Cetak melalui iframe pada tab aktif agar tidak bergantung pada izin pop-up browser.
+  const prepareBrowserPrint = (html: string) => {
+    if (typeof document === 'undefined') throw new Error('Fitur cetak hanya tersedia di browser.');
+    const frame = document.createElement('iframe');
+    frame.setAttribute('title', 'Pratinjau cetak laporan IDSU Group');
+    frame.style.position = 'fixed';
+    frame.style.right = '0';
+    frame.style.bottom = '0';
+    frame.style.width = '1px';
+    frame.style.height = '1px';
+    frame.style.opacity = '0';
+    frame.style.border = '0';
+    document.body.appendChild(frame);
+    const doc = frame.contentDocument;
+    const win = frame.contentWindow;
+    if (!doc || !win) { frame.remove(); throw new Error('Browser tidak dapat menyiapkan dokumen cetak.'); }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    win.focus();
+    win.setTimeout(() => {
+      try { win.print(); }
+      catch (e) { frame.remove(); err(e); }
+      win.setTimeout(() => frame.remove(), 1200);
+    }, 500);
   };
   async function make() {
-    const target = Platform.OS === 'web' ? window.open('', '_blank') : null;
     setBusy(true);
     try {
       if (a > b) throw new Error('Tanggal awal tidak boleh melewati tanggal akhir.');
@@ -358,41 +374,46 @@ function Laporan({ role }: { role: string }) {
         if (error) throw error;
         await load();
       }
-      if (Platform.OS === 'web') prepareBrowserPrint(html, target);
+      if (Platform.OS === 'web') prepareBrowserPrint(html);
       else await Print.printAsync({ html });
-    } catch (e: any) {
-      if (target && !target.closed) target.close();
-      err(e);
-    } finally { setBusy(false); }
+    } catch (e: any) { err(e); }
+    finally { setBusy(false); }
   }
-  async function xl() { setBusy(true); try { await exportExcel(units(), a, b); } catch (e: any) { err(e); } finally { setBusy(false); } }
-  async function csv() { setBusy(true); try { const r = await buildAll(units(), a, b); await Share.share({ title: 'Rekap absensi', message: r.csv }); } catch (e: any) { err(e); } finally { setBusy(false); } }
+  async function xl() {
+    setBusy(true);
+    try { await exportExcel(units(), a, b); }
+    catch (e: any) { err(e); }
+    finally { setBusy(false); }
+  }
   const pdf = async (html: string) => {
-    if (Platform.OS === 'web') {
-      const target = window.open('', '_blank');
-      prepareBrowserPrint(html, target);
-      return;
-    }
-    const { uri } = await Print.printToFileAsync({ html });
-    await Sharing.shareAsync(uri, { mimeType: 'application/pdf' });
+    setBusy(true);
+    try {
+      if (!html?.trim()) throw new Error('Isi laporan kosong atau tidak tersedia. Buat ulang laporan terlebih dahulu.');
+      if (Platform.OS === 'web') prepareBrowserPrint(html);
+      else {
+        const { uri } = await Print.printToFileAsync({ html });
+        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Simpan atau bagikan laporan PDF' });
+      }
+    } catch (e: any) { err(e); }
+    finally { setBusy(false); }
   };
-  const printSaved = (html: string) => {
-    if (Platform.OS === 'web') {
-      const target = window.open('', '_blank');
-      prepareBrowserPrint(html, target);
-    } else {
-      void Print.printAsync({ html });
-    }
+  const printSaved = async (html: string) => {
+    setBusy(true);
+    try {
+      if (!html?.trim()) throw new Error('Isi laporan kosong atau tidak tersedia. Buat ulang laporan terlebih dahulu.');
+      if (Platform.OS === 'web') prepareBrowserPrint(html);
+      else await Print.printAsync({ html });
+    } catch (e: any) { err(e); }
+    finally { setBusy(false); }
   };
   return (<><Card><H t="Laporan periode" /><Chips opts={['ALL', ...UNITS]} v={u} set={setU} />
     <In label="Dari (YYYY-MM-DD)" value={a} onChangeText={setA} /><In label="Sampai (YYYY-MM-DD)" value={b} onChangeText={setB} />
     <Btn disabled={busy} t={busy ? 'Menyusun…' : role === 'ADMIN' ? 'Buat, simpan, dan cetak' : 'Buat dan cetak laporan'} onPress={make} />
-    <Btn disabled={busy} t="Ekspor ke Excel (.xlsx)" onPress={xl} />
-    <Btn soft disabled={busy} t="Bagikan rekap sebagai teks CSV" onPress={csv} /></Card>
+    <Btn disabled={busy} t="Ekspor ke Excel (.xlsx)" onPress={xl} /></Card>
     <Card><H t="Laporan tersimpan" />{!l.length && <Text>Belum ada.</Text>}{l.map(r => <View key={r.id} style={{ gap: 6, borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
-      <Text style={{ fontWeight: '600' }}>{r.name}</Text><Text style={{ color: C.mut }}>Disimpan {r.created_at.slice(0, 10)}</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn t="Cetak" onPress={() => printSaved(r.html)} /></View><View style={{ flex: 1 }}><Btn soft t="Simpan PDF" onPress={() => pdf(r.html)} /></View>
-        {role === 'ADMIN' && <Pressable onPress={async () => { await supabase.from('saved_reports').delete().eq('id', r.id); load(); }} style={{ justifyContent: 'center' }}><Text style={{ color: C.red }}>Hapus</Text></Pressable>}</View></View>)}</Card></>);
+      <Text style={{ fontWeight: '600' }}>{r.name}</Text><Text style={{ color: C.mut }}>Disimpan {String(r.created_at).slice(0, 10)}</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn disabled={busy} t="Cetak" onPress={() => printSaved(r.html)} /></View><View style={{ flex: 1 }}><Btn disabled={busy} soft t="Simpan PDF" onPress={() => pdf(r.html)} /></View>
+        {role === 'ADMIN' && <Pressable onPress={async () => { const { error } = await supabase.from('saved_reports').delete().eq('id', r.id); if (error) return err(error); await load(); }} style={{ justifyContent: 'center' }}><Text style={{ color: C.red }}>Hapus</Text></Pressable>}</View></View>)}</Card></>);
 }
 function ManagerDashboard() {
   const [profiles, setProfiles] = useState<any[]>([]);
