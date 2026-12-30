@@ -8,6 +8,7 @@ import { supabase } from '../../lib/supabase';
 import { buildAll } from '../../lib/report';
 import { Avatar, SignedImg, avatarUrl, useSignedUrls, Viewer } from '../../lib/media';
 import PasswordCard from '../../lib/PasswordCard';
+import ProfileSettings from '../../lib/ProfileSettings';
 import { changeAvatar } from '../../lib/avatar';
 import { ROLE_LABEL, stageColor, stageText, toUiRole, toDbRole } from '../../lib/session';
 import { Btn, Card, Ask, Chips, H, Hero, In, Island, Kpi, Skeleton, Bar, Pick, C, today, rp, hm, wib, setOffset, TZ_OFFSET, notify, ask, toast, friendly } from '../../lib/ui';
@@ -714,5 +715,5 @@ function ProfilStaff() {
   useEffect(() => { load(); }, []);
   const change = async (cam: boolean) => { setBusy(true); try { if (await changeAvatar(me, cam)) await load(); } finally { setBusy(false); } };
   return (<><Card><View style={{ alignItems: 'center', gap: 8 }}><Avatar path={me?.avatar_path} name={me?.full_name} size={110} /><Text style={{ fontSize: 20, fontWeight: '800' }}>{me?.full_name}</Text><Text style={{ color: C.mut }}>@{me?.username} · {ROLE_LABEL[toUiRole(me?.role)] ?? ''}</Text></View>
-    <Btn disabled={busy} t="📷 Ambil foto dengan kamera" onPress={() => change(true)} /><Btn disabled={busy} soft t="🖼️ Pilih dari galeri" onPress={() => change(false)} /></Card><PasswordCard /></>);
+    <Btn disabled={busy} t="📷 Ambil foto dengan kamera" onPress={() => change(true)} /><Btn disabled={busy} soft t="🖼️ Pilih dari galeri" onPress={() => change(false)} /></Card><ProfileSettings role={me?.role ?? 'admin'} /></>);
 }
