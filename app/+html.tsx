@@ -9,24 +9,32 @@ export default function Root({ children }: { children: ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style>{`
           html, body {
+            cursor: default !important;
             -webkit-user-select: none !important;
             user-select: none !important;
           }
 
-          /* React Native Web Text nodes must not become click targets. */
-          body [class*="css-text"] {
+          /* Ordinary text is never an independent pointer target. */
+          body span,
+          body p,
+          body h1, body h2, body h3, body h4, body h5, body h6,
+          body small, body strong, body em, body b, body i,
+          body blockquote, body figcaption,
+          body [class*="css-text"],
+          body [role="text"] {
             pointer-events: none !important;
             cursor: default !important;
             -webkit-user-select: none !important;
             user-select: none !important;
           }
 
-          /* Never show the I-beam on ordinary page content. */
-          body, body * {
+          /* Default cursor everywhere except real controls. */
+          body * {
             cursor: default !important;
+            -webkit-user-select: none !important;
+            user-select: none !important;
           }
 
-          /* Keep actual controls interactive and visually identifiable. */
           button, a, input, textarea, select,
           [role="button"], [role="link"], [role="switch"],
           [role="checkbox"], [role="radio"],
