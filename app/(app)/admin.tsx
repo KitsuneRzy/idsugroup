@@ -56,8 +56,20 @@ export default function Admin() {
 }
 function useList(table: string, sel = '*', order = 'created_at') {
   const [l, setL] = useState<any[]>([]);
-  const load = useCallback(async () => { const { data } = await supabase.from(table).select(sel).order(order, { ascending: false }); setL(data ?? []); }, []);
-  useEffect(() => { load(); }, [load]); return [l, load] as const;
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from(table).select(sel).order(order, { ascending: false });
+    if (error) { err(error); return; }
+    setL(data ?? []);
+  }, [table, sel, order]);
+  useEffect(() => {
+    let alive = true;
+    const refresh = async () => { if (alive) await load(); };
+    void refresh();
+    // Keep the admin/manager queue current while the panel stays open.
+    const timer = setInterval(refresh, 30000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [load]);
+  return [l, load] as const;
 }
 const ROLES = ['KARYAWAN', 'ADMIN', 'MANAGER'];
 function Karyawan({ role }: { role: string }) {
