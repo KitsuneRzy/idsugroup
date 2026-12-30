@@ -21,11 +21,12 @@ BEGIN
   ELSE
     NEW.workflow_status := 'PENDING_ADMIN';
   END IF;$old$;
-  IF position(v_old in v_def) = 0 THEN
+  IF position(v_old in v_def) > 0 THEN
+    v_def := replace(v_def, v_old, '  NEW.workflow_status := ''PENDING_ADMIN'';');
+    EXECUTE v_def;
+  ELSIF position('NEW.workflow_status := ''PENDING_ADMIN''' in v_def) = 0 THEN
     RAISE EXCEPTION 'Leave routing function changed; migration stopped safely';
   END IF;
-  v_def := replace(v_def, v_old, '  NEW.workflow_status := ''PENDING_ADMIN'';');
-  EXECUTE v_def;
 
   v_def := pg_get_functiondef('private.prepare_attendance_correction_request()'::regprocedure);
   v_old := $old$  SELECT EXISTS (
@@ -34,11 +35,12 @@ BEGIN
     WHERE a.unit_code=v_unit_code AND h.role='unit_head' AND h.active=TRUE AND h.device_revoked=FALSE
   ) INTO v_has_head;
   NEW.workflow_status:=CASE WHEN v_has_head THEN 'PENDING_HEAD' ELSE 'PENDING_ADMIN' END;$old$;
-  IF position(v_old in v_def) = 0 THEN
+  IF position(v_old in v_def) > 0 THEN
+    v_def := replace(v_def, v_old, '  NEW.workflow_status := ''PENDING_ADMIN'';');
+    EXECUTE v_def;
+  ELSIF position('NEW.workflow_status := ''PENDING_ADMIN''' in v_def) = 0 THEN
     RAISE EXCEPTION 'Correction routing function changed; migration stopped safely';
   END IF;
-  v_def := replace(v_def, v_old, '  NEW.workflow_status := ''PENDING_ADMIN'';');
-  EXECUTE v_def;
 END
 $migration$;
 
