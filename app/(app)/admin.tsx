@@ -33,13 +33,13 @@ export default function Admin() {
   }, [router]);
   const role = toUiRole(me?.role ?? 'admin');
   if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, padding: 24 }}><Skeleton /></View>;
-  const mainItems = role === 'MANAGER' ? MAIN.filter(x => x.k !== 'Karyawan') : MAIN;
-  const menu = role === 'MANAGER' ? MORE.filter(([k]) => k === 'Aktivitas' || k === 'Profil') : MORE;
+  const mainItems = MAIN;
+  const menu = MORE;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Hero name={me?.full_name ?? 'Akun'} avatarUri={avatarUrl(me?.avatar_path)} sub={`${ROLE_LABEL[role]} · semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 130 }}>
-        {t === 'Ringkasan' && <Ringkasan />}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && role === 'ADMIN' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
+        {t === 'Ringkasan' && <Ringkasan />}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
         {t === 'Periode' && <Periode />}{t === 'Kalender' && <Kalender />}{t === 'Panjar' && <Panjar />}{t === 'Denda' && <Denda />}{t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat />}
         {t === 'Koreksi' && <Koreksi role={role} />}{t === 'Pengumuman' && <Pengumuman />}{t === 'Perangkat' && <Perangkat />}{t === 'Lokasi' && <Lokasi />}{t === 'Pengaturan' && <Pengaturan />}
         {t === 'Aktivitas' && <Aktivitas />}{t === 'Profil' && <ProfilStaff />}
@@ -137,7 +137,7 @@ function Karyawan({ role }: { role: string }) {
   );
 
   return (<>
-    <Card>
+    {role === 'ADMIN' && <Card>
       <H t="Tambah akun" />
       <In label="Username (huruf kecil, tanpa spasi)" value={f.username} onChangeText={v => setF({ ...f, username: v })} />
       <In label="Nama lengkap" autoCapitalize="words" value={f.full_name} onChangeText={v => setF({ ...f, full_name: v })} />
@@ -165,7 +165,7 @@ function Karyawan({ role }: { role: string }) {
         await load();
       }} />
       <Text style={{ color: C.mut }}>Karyawan menggunakan akun karyawan. Admin memverifikasi pengajuan dan meneruskannya kepada manager untuk keputusan akhir.</Text>
-    </Card>
+    </Card>}
     {l.map(p => {
       const uiRole = toUiRole(p.role);
       const protectedRole = uiRole === 'ADMIN' || uiRole === 'MANAGER';
@@ -180,7 +180,7 @@ function Karyawan({ role }: { role: string }) {
               <Text style={{ color: C.mut }}>@{p.username} · {ROLE_LABEL[uiRole]} · {assigned.join(', ')}</Text>
             </View>
           </View>
-          {!canEdit ? <Text style={{ color: C.mut }}>Akun dengan tingkat {ROLE_LABEL[uiRole]} dilindungi dari perubahan melalui menu karyawan.</Text> : <>
+          {!canEdit ? <Text style={{ color: C.mut }}>{role === 'MANAGER' ? 'Mode manager: data akun dapat dilihat, tetapi penambahan dan perubahan akun tetap melalui Admin.' : `Akun dengan tingkat ${ROLE_LABEL[uiRole]} dilindungi dari perubahan melalui menu karyawan.`}</Text> : <>
             <Text style={{ fontWeight: '700' }}>Penugasan unit (bisa lebih dari satu)</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {UNITS.map(code => {
