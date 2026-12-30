@@ -22,7 +22,6 @@ export default function Root({ children }: { children: ReactNode }) {
           body blockquote, body figcaption,
           body [class*="css-text"],
           body [role="text"] {
-            pointer-events: none !important;
             cursor: default !important;
             -webkit-user-select: none !important;
             user-select: none !important;
