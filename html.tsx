@@ -9,6 +9,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
           * {
             -webkit-user-select: none;
             user-select: none;
+            cursor: default;
             -webkit-tap-highlight-color: transparent;
           }
 
