@@ -685,7 +685,8 @@ function CutiAdmin() {
 }
 
 const TBL: any = { attendance_correction_requests: 'koreksi absensi', leave_requests: 'pengajuan', correction_requests: 'koreksi absensi', day_status: 'status harian', attendance: 'data absensi', periods: 'periode', holidays: 'kalender', advances: 'panjar', fine_ledger: 'catatan denda', cuti_adjust: 'jatah cuti', settings: 'pengaturan', locations: 'lokasi', announcements: 'pengumuman', devices: 'perangkat', profiles: 'akun', warning_letters: 'surat peringatan', saved_reports: 'laporan tersimpan', user_unit_access: 'penugasan unit', attendance_correction_logs: 'riwayat koreksi', leave_approval_logs: 'riwayat persetujuan' };
-const VERB: any = { INSERT: 'menambahkan', UPDATE: 'memperbarui', DELETE: 'menghapus' };\nconst FIELD_LABEL: any = { full_name: 'nama lengkap', username: 'username', unit: 'unit kerja', active: 'status akun', role: 'hak akses', work_date: 'tanggal kerja', kind: 'jenis absensi', allowance: 'allowance', amount: 'jumlah', note: 'catatan', reason: 'alasan', status: 'status', title: 'judul', body: 'isi pengumuman', attachment_path: 'dokumen lampiran', day: 'tanggal', workflow_status: 'tahap persetujuan' };
+const VERB: any = { INSERT: 'menambahkan', UPDATE: 'memperbarui', DELETE: 'menghapus' };
+const FIELD_LABEL: any = { full_name: 'nama lengkap', username: 'username', unit: 'unit kerja', active: 'status akun', role: 'hak akses', work_date: 'tanggal kerja', kind: 'jenis absensi', allowance: 'allowance', amount: 'jumlah', note: 'catatan', reason: 'alasan', status: 'status', title: 'judul', body: 'isi pengumuman', attachment_path: 'dokumen lampiran', day: 'tanggal', workflow_status: 'tahap persetujuan' };
 function Aktivitas() {
   const [l, setL] = useState<any[]>([]);
   const [pf] = useList('profiles', 'id,full_name', 'full_name');
