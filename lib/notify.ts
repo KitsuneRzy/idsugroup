@@ -72,11 +72,18 @@ export async function startNotify(me: { id: string; role: string; unit?: string 
     }
   };
 
+  const onAnnouncement = async (e: any) => {
+    const a = e.new;
+    if (a?.unit && a.unit !== me.unit && !myUnits.has(a.unit)) return;
+    say('Pengumuman baru', String(a?.title ?? 'Ada pengumuman baru'));
+  };
+
   ch = supabase.channel('flow-' + me.id)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'leave_requests' }, onNew('leave'))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'leave_requests' }, onUpd('leave'))
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'attendance_correction_requests' }, onNew('corr'))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'attendance_correction_requests' }, onUpd('corr'))
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'announcements' }, onAnnouncement)
     .subscribe();
 }
 export function stopNotify() {
