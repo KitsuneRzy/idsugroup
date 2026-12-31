@@ -45,6 +45,9 @@ Deno.serve(async (req) => {
       return json({ error: 'Username harus 3–32 karakter: huruf kecil, angka, titik, garis bawah, atau tanda hubung' }, 400);
     }
     if (!fullName) return json({ error: 'Nama lengkap wajib diisi' }, 400);
+    const employmentStartDate = body.employment_start_date == null ? '' : String(body.employment_start_date).trim();
+    if (role === 'employee' && !/^\\d{4}-\\d{2}-\\d{2}$/.test(employmentStartDate)) return json({ error: 'Tanggal pertama masuk kerja wajib diisi dengan format YYYY-MM-DD' }, 400);
+    if (role === 'employee' && (Number.isNaN(Date.parse(employmentStartDate + 'T00:00:00Z')) || employmentStartDate > new Date().toISOString().slice(0,10))) return json({ error: 'Tanggal pertama masuk kerja tidak valid atau berada di masa depan' }, 400);
     if (!role || role === 'unit_head') return json({ error: 'Tingkat akun tidak valid. Gunakan employee, admin, atau manager.' }, 400);
 
     let unitCodes: string[];
@@ -92,6 +95,7 @@ Deno.serve(async (req) => {
       active: true,
       exempt: false,
       device_revoked: false,
+      employment_start_date: role === 'employee' ? employmentStartDate : null,
     });
     if (profileError) {
       await sb.auth.admin.deleteUser(created.user.id);
