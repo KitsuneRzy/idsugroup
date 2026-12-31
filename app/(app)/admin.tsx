@@ -687,7 +687,7 @@ function CutiAdmin() {
   const emp = pf.filter(p => p.unit === 'BIRUNI'), sel = emp.find(p => p.full_name === who);
   const load = useCallback(async () => { const { data } = await supabase.from('cuti_balance').select('*'); setRows(data ?? []); }, []);
   useEffect(() => { load(); }, [load]);
-  return (<><Card><H t="Cuti tahunan karyawan BIRUNI" /><Text style={{ color: C.mut }}>Hak cuti mulai terbentuk setelah genap 1 tahun bekerja, bertambah 1 hari per bulan sampai maksimal 12. Pada 1 Januari, karyawan yang sudah genap 1 tahun per tanggal tersebut mendapat kuota 12 hari baru. Sisa tahun sebelumnya hangus. Penyesuaian manual admin tetap berlaku.</Text>
+  return (<><Card><H t="Cuti tahunan karyawan BIRUNI" /><Text style={{ color: C.mut }}>Hak cuti mulai terbentuk setelah genap 1 tahun bekerja, bertambah 1 hari per bulan sampai maksimal 12. Pada 1 Januari, karyawan yang sudah melewati 1 tahun masa kerja sebelum pergantian tahun mendapat kuota baru 12 hari. Sisa tahun sebelumnya hangus. Penyesuaian manual admin tetap berlaku.</Text>
     {emp.map(p => { const b = rows.find(x => x.user_id === p.id); const sisa = b ? b.jatah - b.terpakai - b.menunggu : 0;
       return <View key={p.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}><Text style={{ fontWeight: '700' }}>{p.full_name}</Text>
         <Text style={{ color: C.mut }}>Jatah {b?.jatah ?? 0} · Terpakai {b?.terpakai ?? 0} · Menunggu {b?.menunggu ?? 0}</Text><Text style={{ fontWeight: '800', color: sisa > 0 ? C.ok : C.red }}>Sisa {sisa} hari</Text></View>; })}</Card>
