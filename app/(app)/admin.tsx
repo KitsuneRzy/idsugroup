@@ -18,7 +18,7 @@ const TABS = ['Ringkasan', 'Karyawan', 'Periode', 'Kalender', 'Panjar', 'Izin', 
 const err = (e: any) => toast('Gagal: ' + friendly(String(e?.message ?? e)), 'err');
 
 const MAIN = [{ k: 'Ringkasan', icon: '📊', label: 'Ringkasan' }, { k: 'Pengajuan', icon: '✅', label: 'Pengajuan' }, { k: 'Karyawan', icon: '👥', label: 'Karyawan' }, { k: 'Laporan', icon: '📄', label: 'Laporan' }, { k: '__more', icon: '⋯', label: 'Lainnya' }];
-const MORE = [['Absensi saya', '🕘'], ['Periode', '🗓️'], ['Kalender', '🎌'], ['Panjar', '💰'], ['Denda', '🧾'], ['Cuti', '🏖️'], ['Surat', '⚠️'], ['Koreksi', '🛠️'], ['Pengumuman', '📢'], ['Perangkat', '📱'], ['Lokasi', '📍'], ['Pengaturan', '⚙️'], ['Aktivitas', '📋'], ['Profil', '👤']];
+const MORE = [['Pencarian', '🔎'], ['Arsip', '🗂️'], ['Analisis', '📈'], ['Absensi saya', '🕘'], ['Periode', '🗓️'], ['Kalender', '🎌'], ['Panjar', '💰'], ['Denda', '🧾'], ['Cuti', '🏖️'], ['Surat', '⚠️'], ['Koreksi', '🛠️'], ['Pengumuman', '📢'], ['Perangkat', '📱'], ['Lokasi', '📍'], ['Pengaturan', '⚙️'], ['Aktivitas', '📋'], ['Profil', '👤']];
 export default function Admin() {
   const router = useRouter();
   const [t, setT] = useState('Ringkasan'); const [more, setMore] = useState(false); const [me, setMe] = useState<any>(null);
@@ -41,10 +41,10 @@ export default function Admin() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Hero name={me?.full_name ?? 'Akun'} avatarUri={avatarUrl(me?.avatar_path)} sub={`${ROLE_LABEL[role]} · semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 130 }}>
-        {t === 'Ringkasan' && (role === 'MANAGER' ? <ManagerDashboard /> : <Ringkasan />)}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
+        {role === 'ADMIN' && <AdminReminders />}{t === 'Ringkasan' && (role === 'MANAGER' ? <ManagerDashboard /> : <Ringkasan />)}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
         {t === 'Periode' && <Periode />}{t === 'Kalender' && <Kalender />}{t === 'Panjar' && <Panjar />}{t === 'Denda' && <Denda />}{t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat />}
         {t === 'Koreksi' && <Koreksi role={role} />}{t === 'Pengumuman' && <Pengumuman />}{t === 'Perangkat' && <Perangkat />}{t === 'Lokasi' && <Lokasi />}{t === 'Pengaturan' && <Pengaturan />}
-        {t === 'Aktivitas' && <Aktivitas />}{t === 'Profil' && <ProfilStaff />}
+        {t === 'Aktivitas' && <Aktivitas />}{t === 'Pencarian' && <PencarianGlobal />}{t === 'Arsip' && <ArsipDokumen />}{t === 'Analisis' && <AnalisisDisiplin />}{t === 'Profil' && <ProfilStaff />}
       </ScrollView>
       <Island items={mainItems} active={mainItems.some(x => x.k === t) ? t : '__more'} onPress={k => (k === '__more' ? setMore(true) : setT(k))} />
       <Modal visible={more} transparent animationType="fade" onRequestClose={() => setMore(false)}>
@@ -689,15 +689,19 @@ function Aktivitas() {
   useEffect(() => {
     void load();
     const timer = setInterval(() => { void load(); }, 30000);
-    return () => clearInterval(timer);
+    const channel = supabase.channel('activity-live-admin').on('postgres_changes', { event: '*', schema: 'public', table: 'activity_log' }, () => { void load(); }).subscribe();
+    return () => { clearInterval(timer); supabase.removeChannel(channel); };
   }, [load]);
+  const [search, setSearch] = useState('');
+  const visible = l.filter(x => { const [op, tb] = String(x.action ?? '').split(' '); const actor = pf.find(p => p.id === x.actor)?.full_name ?? ''; const q = search.toLowerCase(); return !q || [actor, x.detail, TBL[tb], VERB[op], x.role].join(' ').toLowerCase().includes(q); });
   return (<>
+    <In label="Cari aktivitas, nama, atau jenis perubahan" value={search} onChangeText={setSearch} />
     <Btn soft t="Muat ulang" onPress={load} />
     {loading ? <><Skeleton h={70} /><Skeleton h={70} /></> : loadError
       ? <Card><H t="Riwayat aktivitas" /><Text style={{ color: C.red }}>Gagal memuat aktivitas: {loadError}</Text><Btn t="Coba lagi" onPress={load} /></Card>
       : <Card><H t="Riwayat aktivitas admin dan karyawan" />
-        {!l.length && <Text style={{ color: C.mut }}>Belum ada aktivitas yang tercatat. Aktivitas baru akan muncul otomatis saat data dibuat, diubah, atau dihapus.</Text>}
-        {l.map(x => {
+        {!visible.length && <Text style={{ color: C.mut }}>{search ? 'Tidak ada aktivitas yang cocok.' : 'Belum ada aktivitas yang tercatat.'} Aktivitas baru akan muncul otomatis saat data dibuat, diubah, atau dihapus.</Text>}
+        {visible.map(x => {
           const [op, tb] = String(x.action ?? '').split(' ');
           const actor = pf.find(p => p.id === x.actor)?.full_name ?? (x.actor ? 'Akun' : 'Sistem');
           const role = ROLE_LABEL[x.role] ?? x.role ?? 'Sistem';
@@ -709,6 +713,98 @@ function Aktivitas() {
       </Card>}
   </>);
 }
+
+function AdminReminders() {
+  const [counts, setCounts] = useState({ leave: 0, correction: 0 });
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const [a, b] = await Promise.all([
+      supabase.from('leave_requests').select('id', { count: 'exact', head: true }).eq('workflow_status', 'PENDING_ADMIN'),
+      supabase.from('attendance_correction_requests').select('id', { count: 'exact', head: true }).eq('workflow_status', 'PENDING_ADMIN')
+    ]);
+    setCounts({ leave: a.count ?? 0, correction: b.count ?? 0 });
+  }, []);
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => { void load(); }, 60000);
+    const ch = supabase.channel('admin-reminders').on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, () => { void load(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_correction_requests' }, () => { void load(); }).subscribe();
+    return () => { clearInterval(timer); supabase.removeChannel(ch); };
+  }, [load]);
+  const total = counts.leave + counts.correction;
+  return <Card><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><H t="Pengingat admin" /><Text style={{ color: total ? C.red : C.ok, fontWeight: '800' }}>{total} perlu ditangani</Text></View>
+    <Text style={{ color: C.mut }}>Antrean yang belum diverifikasi admin akan diperbarui otomatis.</Text>
+    <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Text style={{ fontWeight: '800', fontSize: 22 }}>{counts.leave}</Text><Text style={{ color: C.mut, fontSize: 12 }}>Izin / sakit / cuti</Text></View><View style={{ flex: 1 }}><Text style={{ fontWeight: '800', fontSize: 22 }}>{counts.correction}</Text><Text style={{ color: C.mut, fontSize: 12 }}>Koreksi absensi</Text></View></View>
+  </Card>;
+}
+function PencarianGlobal() {
+  const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [rows, setRows] = useState<any[]>([]);
+  const run = async () => {
+    const term = q.trim().replace(/[%,()]/g, ' ').replace(/\s+/g, ' ');
+    if (term.length < 2) return notify('Ketik minimal 2 karakter');
+    setBusy(true);
+    try {
+      const pat = '%' + term + '%';
+      const [p, a, l, h] = await Promise.all([
+        supabase.from('profiles').select('id,full_name,username,unit,role,active').or('full_name.ilike.' + pat + ',username.ilike.' + pat).limit(30),
+        supabase.from('announcements').select('id,title,body,unit,created_at').or('title.ilike.' + pat + ',body.ilike.' + pat).limit(20),
+        supabase.from('leave_requests').select('id,day,type,reason,workflow_status,user_id,profiles!leave_requests_user_id_fkey(full_name,unit)').or('reason.ilike.' + pat + ',type.ilike.' + pat).limit(30),
+        supabase.from('activity_log').select('id,action,detail,created_at').ilike('detail', pat).limit(20)
+      ]);
+      const error = [p.error,a.error,l.error,h.error].find(Boolean); if (error) throw error;
+      setRows([
+        ...(p.data ?? []).map(x => ({ key:'p'+x.id, kind:'Karyawan', title:x.full_name, sub:'@'+x.username+' · '+x.unit+' · '+x.role+(x.active?'':' · Nonaktif') })),
+        ...(a.data ?? []).map(x => ({ key:'a'+x.id, kind:'Pengumuman', title:x.title, sub:(x.unit ?? 'Semua unit')+' · '+String(x.created_at).slice(0,10) })),
+        ...(l.data ?? []).map(x => ({ key:'l'+x.id, kind:'Pengajuan', title:(x.profiles?.full_name ?? 'Karyawan')+' · '+x.type+' · '+x.day, sub:x.workflow_status+' · '+(x.reason ?? '') })),
+        ...(h.data ?? []).map(x => ({ key:'h'+x.id, kind:'Aktivitas', title:x.action, sub:x.detail+' · '+String(x.created_at).slice(0,16) }))
+      ]);
+    } catch(e:any) { err(e); } finally { setBusy(false); }
+  };
+  return <><Card><H t="Pencarian cepat seluruh data" /><In label="Nama, username, pengumuman, alasan pengajuan, atau aktivitas" value={q} onChangeText={setQ} onSubmitEditing={run} returnKeyType="search" /><Btn disabled={busy} t={busy?'Mencari…':'Cari sekarang'} onPress={run} /><Text style={{ color:C.mut,fontSize:12 }}>Hasil mengikuti hak akses akun Anda. Data sensitif seperti password tidak pernah ditampilkan.</Text></Card>
+    {rows.map(x=><Card key={x.key}><Text style={{ color:C.pri,fontSize:11,fontWeight:'800' }}>{x.kind}</Text><Text style={{ fontWeight:'800' }}>{x.title}</Text><Text style={{ color:C.mut }}>{x.sub}</Text></Card>)}
+    {!!q && !busy && !rows.length && <Card><Text>Tidak ada hasil yang cocok.</Text></Card>}
+  </>;
+}
+function ArsipDokumen() {
+  const [rows,setRows] = useState<any[]>([]); const [busy,setBusy] = useState(true); const [q,setQ] = useState('');
+  const load = useCallback(async () => {
+    setBusy(true);
+    const { data,error } = await supabase.from('leave_requests').select('id,user_id,day,type,reason,attachment_path,workflow_status,profiles!leave_requests_user_id_fkey(full_name,unit)').not('attachment_path','is',null).order('created_at',{ascending:false}).limit(200);
+    if(error) err(error); else setRows(data ?? []); setBusy(false);
+  },[]);
+  useEffect(()=>{void load();},[load]);
+  const open = async (path:string) => {
+    const {data,error}=await supabase.storage.from('attachments').createSignedUrl(path,3600);
+    if(error || !data?.signedUrl) return err(error ?? new Error('Dokumen tidak tersedia'));
+    Linking.openURL(data.signedUrl);
+  };
+  const shown=rows.filter(x=>[x.profiles?.full_name,x.profiles?.unit,x.type,x.reason,x.day].join(' ').toLowerCase().includes(q.toLowerCase()));
+  return <><Card><H t="Arsip dokumen pengajuan" /><Text style={{ color:C.mut }}>Dokumen tersimpan privat di bucket attachments. Tautan hanya berlaku sementara dan mengikuti izin akun.</Text><In label="Cari nama, unit, jenis, atau tanggal" value={q} onChangeText={setQ}/><Btn soft t="Muat ulang arsip" onPress={load}/></Card>
+    {busy && <Card><Text>Memuat arsip…</Text></Card>}{shown.map(x=><Card key={x.id}><Text style={{fontWeight:'800'}}>{x.profiles?.full_name ?? 'Karyawan'} · {x.profiles?.unit ?? '-'}</Text><Text>{x.type} · {x.day} · {x.workflow_status}</Text><Text style={{color:C.mut}}>{x.reason ?? ''}</Text><Btn t="Buka dokumen" onPress={()=>open(x.attachment_path)}/></Card>)}
+    {!busy && !shown.length && <Card><Text>Belum ada dokumen yang cocok.</Text></Card>}
+  </>;
+}
+function AnalisisDisiplin() {
+  const [unit,setUnit]=useState('ALL'); const [a,setA]=useState(today().slice(0,8)+'01'); const [b,setB]=useState(today()); const [rows,setRows]=useState<any[]>([]); const [busy,setBusy]=useState(false);
+  const load=async()=>{
+    if(a>b) return notify('Tanggal awal tidak boleh melewati tanggal akhir');
+    setBusy(true);
+    const [p,at]=await Promise.all([
+      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt').eq('active',true).neq('role','manager').order('full_name'),
+      supabase.from('attendance').select('user_id,work_date,allowance').eq('kind','CHECK_IN').gte('work_date',a).lte('work_date',b)
+    ]);
+    const e=p.error ?? at.error; if(e){err(e);setBusy(false);return;}
+    const members=(p.data ?? []).filter(x=>(unit==='ALL'||x.unit===unit)&&!(x.unit==='IDSUCON'&&x.is_head&&x.exempt));
+    setRows(members.map(x=>{const rec=(at.data ?? []).filter(y=>y.user_id===x.id);const late=rec.filter(y=>y.allowance==='LATE').length;const a1=rec.filter(y=>y.allowance==='A1').length;const a2=rec.filter(y=>y.allowance==='A2').length;return {...x,total:rec.length,late,a1,a2,punctual:rec.length?Math.round((rec.length-late)/rec.length*100):0};}).sort((x,y)=>y.late-x.late));
+    setBusy(false);
+  };
+  useEffect(()=>{void load();},[]);
+  return <><Card><H t="Analisis kedisiplinan karyawan" /><Text style={{color:C.mut}}>Mengukur keterlambatan berdasarkan catatan CHECK_IN pada rentang tanggal. Hari tanpa jadwal tidak otomatis dianggap alfa.</Text><Chips opts={['ALL',...UNITS]} v={unit} set={setUnit}/><In label="Dari (YYYY-MM-DD)" value={a} onChangeText={setA}/><In label="Sampai (YYYY-MM-DD)" value={b} onChangeText={setB}/><Btn disabled={busy} t={busy?'Menghitung…':'Terapkan analisis'} onPress={load}/></Card>
+    {rows.map(x=><Card key={x.id}><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{fontWeight:'800',flex:1}}>{x.full_name}</Text><Text style={{fontWeight:'800',color:x.late?C.red:C.ok}}>{x.punctual}% tepat waktu</Text></View><Text style={{color:C.mut}}>{x.unit} · {x.total} kali absen masuk · terlambat {x.late} · allowance A1 {x.a1} · A2 {x.a2}</Text></Card>)}
+    {!busy&&!rows.length&&<Card><Text>Tidak ada data pada periode ini.</Text></Card>}
+  </>;
+}
+
 function ProfilStaff() {
   const [me, setMe] = useState<any>(null); const [busy, setBusy] = useState(false);
   const load = async () => { const { data: { user } } = await supabase.auth.getUser(); const { data } = await supabase.from('profiles').select('*').eq('id', user!.id).single(); setMe(data); };
