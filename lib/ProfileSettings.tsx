@@ -8,18 +8,21 @@ export default function ProfileSettings({ role }: { role: string }) {
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [enabled, setEnabled] = useState(false);
+  const [employmentStartDate, setEmploymentStartDate] = useState('');
   const [busy, setBusy] = useState(false);
   const isEmployee = role === 'employee' || role === 'KARYAWAN';
+  const isAdmin = role === 'admin' || role === 'ADMIN';
 
   useEffect(() => {
     let alive = true;
     (async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const { data: profile } = await supabase.from('profiles').select('full_name,username').eq('id', user.id).single();
+      const { data: profile } = await supabase.from('profiles').select('full_name,username,employment_start_date').eq('id', user.id).single();
       if (!alive) return;
       setFullName(profile?.full_name ?? '');
       setUsername(profile?.username ?? '');
+      setEmploymentStartDate(profile?.employment_start_date ?? '');
       setEnabled(user.user_metadata?.password_enabled === true);
     })();
     return () => { alive = false; };
@@ -62,6 +65,23 @@ export default function ProfileSettings({ role }: { role: string }) {
       <Text style={{ color: C.mut, fontSize: 12 }}>Username hanya boleh huruf kecil, angka, titik, garis bawah, atau tanda hubung (3–30 karakter).</Text>
       <Btn disabled={busy} t={busy ? 'Menyimpan…' : 'Simpan perubahan profil'} onPress={saveProfile} />
     </Card>
+    {isAdmin && <Card>
+      <H t="Data kepegawaian saya" />
+      <Text style={{ color: C.mut }}>Isi tanggal pertama kali Anda mulai bekerja di perusahaan.</Text>
+      <Text style={{ color: C.mut }}>Tanggal pertama masuk kerja (YYYY-MM-DD)</Text>
+      <TextInput value={employmentStartDate} onChangeText={setEmploymentStartDate} placeholder="2024-10-01" autoCapitalize="none" style={field} />
+      <Btn disabled={busy || (!!employmentStartDate && (!/^\d{4}-\d{2}-\d{2}$/.test(employmentStartDate) || employmentStartDate > new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jayapura' })))} t={busy ? 'Menyimpan…' : 'Simpan tanggal masuk kerja'} onPress={async () => {
+        if (employmentStartDate && !/^\d{4}-\d{2}-\d{2}$/.test(employmentStartDate)) return toast('Gunakan format YYYY-MM-DD', 'err');
+        setBusy(true);
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (!user) return toast('Sesi akun tidak ditemukan', 'err');
+          const { error } = await supabase.rpc('admin_set_employment_start_date', { p_user_id: user.id, p_date: employmentStartDate || null });
+          if (error) return toast('Gagal menyimpan tanggal masuk kerja: ' + error.message, 'err');
+          toast('Tanggal masuk kerja berhasil disimpan.');
+        } finally { setBusy(false); }
+      }} />
+    </Card>}
     {isEmployee ? (enabled ? <>
       <Card>
         <H t="Keamanan akun" />
