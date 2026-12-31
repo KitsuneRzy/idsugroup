@@ -226,7 +226,11 @@ function Kalender() {
     const { data, error } = await supabase.from('leave_requests').select('id,day,type,workflow_status,reason,profiles!leave_requests_user_id_fkey(full_name,unit)').gte('day', start).lte('day', end).order('day');
     if (error) err(error); else setLeaveRows(data ?? []);
   }, []);
-  useEffect(() => { void loadLeave(); }, [loadLeave]);
+  useEffect(() => {
+    void loadLeave();
+    const ch = supabase.channel('leave-calendar-live').on('postgres_changes', { event: '*', schema: 'public', table: 'leave_requests' }, () => { void loadLeave(); }).subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [loadLeave]);
   return (<>
     <Card><H t="Tambah hari libur / acara" /><In label="Tanggal (YYYY-MM-DD)" value={f.day} onChangeText={day => setF({ ...f, day })} /><In label="Alasan (wajib, tampil di aplikasi)" value={f.reason} onChangeText={reason => setF({ ...f, reason })} />
       <Chips opts={['LIBUR', 'ACARA']} v={f.kind} set={kind => setF({ ...f, kind })} />
