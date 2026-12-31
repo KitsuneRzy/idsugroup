@@ -41,7 +41,7 @@ export default function Admin() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Hero name={me?.full_name ?? 'Akun'} avatarUri={avatarUrl(me?.avatar_path)} sub={`${ROLE_LABEL[role]} · semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 130 }}>
-        {t === 'Ringkasan' && role === 'ADMIN' && <AdminReminders />}{t === 'Ringkasan' && (role === 'MANAGER' ? <ManagerDashboard /> : <Ringkasan />)}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
+        {t === 'Ringkasan' && role === 'ADMIN' && <AdminReminders onOpen={() => setT('Pengajuan')} />}{t === 'Ringkasan' && (role === 'MANAGER' ? <ManagerDashboard /> : <Ringkasan />)}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
         {t === 'Periode' && <Periode />}{t === 'Kalender' && <Kalender />}{t === 'Panjar' && <Panjar />}{t === 'Denda' && <Denda />}{t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat />}
         {t === 'Koreksi' && <Koreksi role={role} />}{t === 'Pengumuman' && <Pengumuman />}{t === 'Perangkat' && <Perangkat />}{t === 'Lokasi' && <Lokasi />}{t === 'Pengaturan' && <Pengaturan />}
         {t === 'Aktivitas' && <Aktivitas />}{t === 'Pencarian' && <PencarianGlobal />}{t === 'Arsip' && <ArsipDokumen />}{t === 'Analisis' && <AnalisisDisiplin />}{t === 'Profil' && <ProfilStaff />}
@@ -732,7 +732,7 @@ function Aktivitas() {
   </>);
 }
 
-function AdminReminders() {
+function AdminReminders({ onOpen }: { onOpen: () => void }) {
   const [counts, setCounts] = useState({ leave: 0, correction: 0 });
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -752,7 +752,7 @@ function AdminReminders() {
   const total = counts.leave + counts.correction;
   return <Card><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><H t="Pengingat admin" /><Text style={{ color: total ? C.red : C.ok, fontWeight: '800' }}>{total} perlu ditangani</Text></View>
     <Text style={{ color: C.mut }}>Antrean yang belum diverifikasi admin akan diperbarui otomatis.</Text>
-    <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Text style={{ fontWeight: '800', fontSize: 22 }}>{counts.leave}</Text><Text style={{ color: C.mut, fontSize: 12 }}>Izin / sakit / cuti</Text></View><View style={{ flex: 1 }}><Text style={{ fontWeight: '800', fontSize: 22 }}>{counts.correction}</Text><Text style={{ color: C.mut, fontSize: 12 }}>Koreksi absensi</Text></View></View>
+    <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Text style={{ fontWeight: '800', fontSize: 22 }}>{counts.leave}</Text><Text style={{ color: C.mut, fontSize: 12 }}>Izin / sakit / cuti</Text></View><View style={{ flex: 1 }}><Text style={{ fontWeight: '800', fontSize: 22 }}>{counts.correction}</Text><Text style={{ color: C.mut, fontSize: 12 }}>Koreksi absensi</Text></View></View><Btn soft t="Buka antrean pengajuan" onPress={onOpen} />
   </Card>;
 }
 function PencarianGlobal() {
