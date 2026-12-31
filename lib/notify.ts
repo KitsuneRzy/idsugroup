@@ -3,13 +3,13 @@ import Constants from 'expo-constants';
 import { supabase } from './supabase';
 import { toast } from './ui';
 const Notifications: any = (() => { try { return require('expo-notifications'); } catch { return null; } })();
-let ch: any = null, hasPush = false;
+let ch: any = null;
 const local = (title: string, body: string) => {
-  if (Platform.OS !== 'web' && Notifications && !hasPush && AppState.currentState !== 'active') {
+  if (Platform.OS !== 'web' && Notifications && AppState.currentState !== 'active') {
     Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: null }).catch(() => {});
   }
 };
-const TYPE: any = { IZIN: 'izin', SAKIT: 'sakit', PULANG_AWAL: 'pulang lebih awal', CUTI: 'cuti' };
+const TYPE: any = { IZIN: 'izin', SAKIT: 'sakit', PULANG_AWAL: 'pulang lebih awal', CUTI: 'cuti', IZIN_KELUAR_KANTOR: 'izin keluar kantor' };
 
 export async function startNotify(me: { id: string; role: string; unit?: string | null }) {
   stopNotify();
@@ -19,7 +19,6 @@ export async function startNotify(me: { id: string; role: string; unit?: string 
     if (p.granted && projectId) {
       const t = await Notifications.getExpoPushTokenAsync({ projectId });
       await supabase.from('push_tokens').upsert({ user_id: me.id, token: t.data, updated_at: new Date().toISOString() });
-      hasPush = true;
     }
   } catch {}
 
@@ -74,7 +73,7 @@ export async function startNotify(me: { id: string; role: string; unit?: string 
 
   const onAnnouncement = async (e: any) => {
     const a = e.new;
-    if (a?.unit && a.unit !== me.unit && !myUnits.has(a.unit)) return;
+    if (a?.unit && !['ADMIN', 'MANAGER'].includes(me.role) && a.unit !== me.unit && !myUnits.has(a.unit)) return;
     say('Pengumuman baru', String(a?.title ?? 'Ada pengumuman baru'));
   };
 
