@@ -162,7 +162,7 @@ function Karyawan({ role }: { role: string }) {
       <Btn t="Simpan akun" onPress={async () => {
         if (!f.username.trim() || !f.full_name.trim()) return notify('Lengkapi dulu', 'Username dan nama lengkap wajib diisi.');
         if (f.role !== 'MANAGER' && !f.unit_codes.length) return notify('Pilih minimal satu unit');
-        if (f.role === 'KARYAWAN' && !/^\\d{4}-\\d{2}-\\d{2}$/.test(f.employment_start_date)) return notify('Tanggal pertama masuk kerja wajib diisi dengan format YYYY-MM-DD.');
+        if (f.role === 'KARYAWAN' && !/^\d{4}-\d{2}-\d{2}$/.test(f.employment_start_date)) return notify('Tanggal pertama masuk kerja wajib diisi dengan format YYYY-MM-DD.');
         if (f.role === 'KARYAWAN' && f.employment_start_date > today()) return notify('Tanggal masuk kerja tidak boleh di masa depan.');
         if ((f.role === 'ADMIN' || f.role === 'MANAGER') && f.password.length < 6) return notify('Password akun admin/manager minimal 6 karakter');
         const { data, error } = await supabase.functions.invoke('create-employee', { body: f });
@@ -190,7 +190,7 @@ function Karyawan({ role }: { role: string }) {
           </View>
           {!canEdit ? <Text style={{ color: C.mut }}>{role === 'MANAGER' ? 'Mode manager: data akun dapat dilihat, tetapi penambahan dan perubahan akun tetap melalui Admin.' : `Akun dengan tingkat ${ROLE_LABEL[uiRole]} dilindungi dari perubahan melalui menu karyawan.`}</Text> : <>
             <In label="Tanggal pertama masuk kerja (YYYY-MM-DD)" value={hireDates[p.id] ?? ''} onChangeText={v => setHireDates(prev => ({ ...prev, [p.id]: v }))} />
-            <Btn soft disabled={!/^\\d{4}-\\d{2}-\\d{2}$/.test(hireDates[p.id] ?? '') || (hireDates[p.id] ?? '') > today()} t="Simpan tanggal masuk kerja" onPress={async () => { const { error } = await supabase.rpc('admin_set_employment_start_date', { p_user_id: p.id, p_date: hireDates[p.id] || null }); if (error) return err(error); await load(); notify('Tanggal masuk kerja disimpan.'); }} />
+            <Btn soft disabled={!/^\d{4}-\d{2}-\d{2}$/.test(hireDates[p.id] ?? '') || (hireDates[p.id] ?? '') > today()} t="Simpan tanggal masuk kerja" onPress={async () => { const { error } = await supabase.rpc('admin_set_employment_start_date', { p_user_id: p.id, p_date: hireDates[p.id] || null }); if (error) return err(error); await load(); notify('Tanggal masuk kerja disimpan.'); }} />
             <Text style={{ fontWeight: '700' }}>Penugasan unit (bisa lebih dari satu)</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {UNITS.map(code => {
