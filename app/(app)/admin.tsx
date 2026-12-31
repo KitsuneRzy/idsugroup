@@ -77,7 +77,8 @@ const ROLES = ['KARYAWAN', 'ADMIN', 'MANAGER'];
 function Karyawan({ role }: { role: string }) {
   const [l, setL] = useState<any[]>([]);
   const [unitMap, setUnitMap] = useState<Record<string, string[]>>({});
-  const [f, setF] = useState({ username: '', full_name: '', unit_codes: ['BIRUNI'], role: 'KARYAWAN', password: '' });
+  const [f, setF] = useState({ username: '', full_name: '', unit_codes: ['BIRUNI'], role: 'KARYAWAN', password: '', employment_start_date: '' });
+  const [hireDates, setHireDates] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const [{ data: profiles, error: profileError }, { data: access, error: accessError }] = await Promise.all([
@@ -88,6 +89,7 @@ function Karyawan({ role }: { role: string }) {
     if (accessError) return err(accessError);
     const rows = profiles ?? [];
     setL(rows);
+    setHireDates(Object.fromEntries(rows.map((p: any) => [p.id, p.employment_start_date ?? ''])));
     const map: Record<string, string[]> = {};
     rows.forEach((p: any) => {
       const assigned = (access ?? []).filter((a: any) => a.user_id === p.id).map((a: any) => a.unit_code);
@@ -145,6 +147,7 @@ function Karyawan({ role }: { role: string }) {
       <In label="Nama lengkap" autoCapitalize="words" value={f.full_name} onChangeText={v => setF({ ...f, full_name: v })} />
       <Text style={{ fontWeight: '700' }}>Tingkat akun</Text>
       <Chips opts={ROLES.map(r => ROLE_LABEL[r])} v={ROLE_LABEL[f.role]} set={x => setF({ ...f, role: ROLES.find(r => ROLE_LABEL[r] === x)! })} />
+      {f.role === 'KARYAWAN' && <In label="Tanggal pertama masuk kerja (YYYY-MM-DD) · wajib untuk karyawan" placeholder="2024-10-01" value={f.employment_start_date} onChangeText={employment_start_date => setF({ ...f, employment_start_date })} />}
       {f.role === 'MANAGER' ? <Text style={{ color: C.mut }}>Unit akun: MANAGER (tanpa absensi dan allowance).</Text> : <>
       <Text style={{ fontWeight: '700' }}>{f.role === 'ADMIN' ? 'Unit absensi admin' : 'Unit yang ditugaskan'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -159,11 +162,13 @@ function Karyawan({ role }: { role: string }) {
       <Btn t="Simpan akun" onPress={async () => {
         if (!f.username.trim() || !f.full_name.trim()) return notify('Lengkapi dulu', 'Username dan nama lengkap wajib diisi.');
         if (f.role !== 'MANAGER' && !f.unit_codes.length) return notify('Pilih minimal satu unit');
+        if (f.role === 'KARYAWAN' && !/^\\d{4}-\\d{2}-\\d{2}$/.test(f.employment_start_date)) return notify('Tanggal pertama masuk kerja wajib diisi dengan format YYYY-MM-DD.');
+        if (f.role === 'KARYAWAN' && f.employment_start_date > today()) return notify('Tanggal masuk kerja tidak boleh di masa depan.');
         if ((f.role === 'ADMIN' || f.role === 'MANAGER') && f.password.length < 6) return notify('Password akun admin/manager minimal 6 karakter');
         const { data, error } = await supabase.functions.invoke('create-employee', { body: f });
         if (error) return err(error);
         if (data?.error) return toast(data.error, 'err');
-        setF({ username: '', full_name: '', unit_codes: ['BIRUNI'], role: 'KARYAWAN', password: '' });
+        setF({ username: '', full_name: '', unit_codes: ['BIRUNI'], role: 'KARYAWAN', password: '', employment_start_date: '' });
         await load();
       }} />
       <Text style={{ color: C.mut }}>Karyawan menggunakan akun karyawan. Admin memverifikasi pengajuan dan meneruskannya kepada manager untuk keputusan akhir.</Text>
@@ -180,9 +185,12 @@ function Karyawan({ role }: { role: string }) {
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700' }}>{p.full_name}{p.active ? '' : ' · NONAKTIF'}</Text>
               <Text style={{ color: C.mut }}>@{p.username} · {ROLE_LABEL[uiRole]} · {assigned.join(', ')}</Text>
+              {uiRole === 'KARYAWAN' && <Text style={{ color: C.mut, fontSize: 12 }}>Mulai bekerja: {p.employment_start_date ?? 'Belum diisi'}</Text>}
             </View>
           </View>
           {!canEdit ? <Text style={{ color: C.mut }}>{role === 'MANAGER' ? 'Mode manager: data akun dapat dilihat, tetapi penambahan dan perubahan akun tetap melalui Admin.' : `Akun dengan tingkat ${ROLE_LABEL[uiRole]} dilindungi dari perubahan melalui menu karyawan.`}</Text> : <>
+            <In label="Tanggal pertama masuk kerja (YYYY-MM-DD)" value={hireDates[p.id] ?? ''} onChangeText={v => setHireDates(prev => ({ ...prev, [p.id]: v }))} />
+            <Btn soft disabled={!/^\\d{4}-\\d{2}-\\d{2}$/.test(hireDates[p.id] ?? '') || (hireDates[p.id] ?? '') > today()} t="Simpan tanggal masuk kerja" onPress={async () => { const { error } = await supabase.rpc('admin_set_employment_start_date', { p_user_id: p.id, p_date: hireDates[p.id] || null }); if (error) return err(error); await load(); notify('Tanggal masuk kerja disimpan.'); }} />
             <Text style={{ fontWeight: '700' }}>Penugasan unit (bisa lebih dari satu)</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {UNITS.map(code => {
@@ -679,7 +687,7 @@ function CutiAdmin() {
   const emp = pf.filter(p => p.unit === 'BIRUNI'), sel = emp.find(p => p.full_name === who);
   const load = useCallback(async () => { const { data } = await supabase.from('cuti_balance').select('*'); setRows(data ?? []); }, []);
   useEffect(() => { load(); }, [load]);
-  return (<><Card><H t="Cuti tahunan karyawan BIRUNI" /><Text style={{ color: C.mut }}>Jatah 12 hari kerja per tahun. Kuota berkurang otomatis saat pengajuan cuti disetujui.</Text>
+  return (<><Card><H t="Cuti tahunan karyawan BIRUNI" /><Text style={{ color: C.mut }}>Hak cuti mulai terbentuk setelah genap 1 tahun bekerja, bertambah 1 hari per bulan sampai maksimal 12. Pada 1 Januari, karyawan yang sudah genap 1 tahun per tanggal tersebut mendapat kuota 12 hari baru. Sisa tahun sebelumnya hangus. Penyesuaian manual admin tetap berlaku.</Text>
     {emp.map(p => { const b = rows.find(x => x.user_id === p.id); const sisa = b ? b.jatah - b.terpakai - b.menunggu : 0;
       return <View key={p.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}><Text style={{ fontWeight: '700' }}>{p.full_name}</Text>
         <Text style={{ color: C.mut }}>Jatah {b?.jatah ?? 0} · Terpakai {b?.terpakai ?? 0} · Menunggu {b?.menunggu ?? 0}</Text><Text style={{ fontWeight: '800', color: sisa > 0 ? C.ok : C.red }}>Sisa {sisa} hari</Text></View>; })}</Card>
