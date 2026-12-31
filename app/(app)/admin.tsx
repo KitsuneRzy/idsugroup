@@ -41,7 +41,7 @@ export default function Admin() {
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Hero name={me?.full_name ?? 'Akun'} avatarUri={avatarUrl(me?.avatar_path)} sub={`${ROLE_LABEL[role]} · semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 130 }}>
-        {role === 'ADMIN' && <AdminReminders />}{t === 'Ringkasan' && (role === 'MANAGER' ? <ManagerDashboard /> : <Ringkasan />)}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
+        {t === 'Ringkasan' && role === 'ADMIN' && <AdminReminders />}{t === 'Ringkasan' && (role === 'MANAGER' ? <ManagerDashboard /> : <Ringkasan />)}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
         {t === 'Periode' && <Periode />}{t === 'Kalender' && <Kalender />}{t === 'Panjar' && <Panjar />}{t === 'Denda' && <Denda />}{t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat />}
         {t === 'Koreksi' && <Koreksi role={role} />}{t === 'Pengumuman' && <Pengumuman />}{t === 'Perangkat' && <Perangkat />}{t === 'Lokasi' && <Lokasi />}{t === 'Pengaturan' && <Pengaturan />}
         {t === 'Aktivitas' && <Aktivitas />}{t === 'Pencarian' && <PencarianGlobal />}{t === 'Arsip' && <ArsipDokumen />}{t === 'Analisis' && <AnalisisDisiplin />}{t === 'Profil' && <ProfilStaff />}
@@ -218,11 +218,28 @@ function Periode() {
 }
 function Kalender() {
   const [l, load] = useList('holidays', '*', 'day'); const [f, setF] = useState({ day: today(), reason: '', kind: 'LIBUR' }); const [ev, setEv] = useState<any>(null); const [pr, setPr] = useState<any[]>([]);
+  const [leaveRows, setLeaveRows] = useState<any[]>([]);
+  const loadLeave = useCallback(async () => {
+    const start = today().slice(0, 8) + '01';
+    const endDate = new Date(today() + 'T12:00:00'); endDate.setMonth(endDate.getMonth() + 2);
+    const end = endDate.toISOString().slice(0, 10);
+    const { data, error } = await supabase.from('leave_requests').select('id,day,type,workflow_status,reason,profiles!leave_requests_user_id_fkey(full_name,unit)').gte('day', start).lte('day', end).order('day');
+    if (error) err(error); else setLeaveRows(data ?? []);
+  }, []);
+  useEffect(() => { void loadLeave(); }, [loadLeave]);
   return (<>
     <Card><H t="Tambah hari libur / acara" /><In label="Tanggal (YYYY-MM-DD)" value={f.day} onChangeText={day => setF({ ...f, day })} /><In label="Alasan (wajib, tampil di aplikasi)" value={f.reason} onChangeText={reason => setF({ ...f, reason })} />
       <Chips opts={['LIBUR', 'ACARA']} v={f.kind} set={kind => setF({ ...f, kind })} />
       <Btn t="Simpan" onPress={async () => { if (!f.reason.trim()) return notify('Alasan wajib diisi'); const { error } = await supabase.from('holidays').upsert(f); if (error) return err(error); load(); }} />
       <Text style={{ color: C.mut }}>Hari Minggu otomatis libur. ACARA = acara wajib di hari libur; peserta dicatat di sini.</Text></Card>
+    <Card><H t="Kalender izin dan cuti" /><Text style={{ color: C.mut }}>Menampilkan pengajuan berjalan dan yang telah disetujui dalam rentang bulan ini hingga dua bulan ke depan.</Text>
+      {!leaveRows.length && <Text style={{ color: C.mut }}>Belum ada pengajuan pada rentang kalender.</Text>}
+      {leaveRows.map(x => <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8, gap: 3 }}>
+        <Text style={{ fontWeight: '800' }}>{x.day} · {TYPE[x.type] ?? x.type}</Text>
+        <Text>{x.profiles?.full_name ?? 'Karyawan'} · {x.profiles?.unit ?? '-'}</Text>
+        <Text style={{ color: x.workflow_status === 'APPROVED' ? C.ok : C.mut }}>{x.workflow_status}</Text>
+      </View>)}
+    </Card>
     {l.map(h => <Card key={h.day}><Text style={{ fontWeight: '700' }}>{h.day} · {h.kind}</Text><Text>{h.reason}</Text>
       {h.kind === 'ACARA' && <Btn soft t="Catat peserta acara" onPress={async () => { const { data } = await supabase.from('profiles').select('id,full_name').eq('active', true).order('full_name'); setPr(data ?? []); setEv(h); }} />}
       <Btn soft t="Hapus" onPress={async () => { await supabase.from('holidays').delete().eq('day', h.day); load(); }} /></Card>)}
@@ -337,7 +354,7 @@ function Pengajuan({ role }: { role: string }) {
 const KIND_LABEL: Record<string, string> = { CHECK_IN: 'Absen masuk', MIDDAY: 'Absen siang', CHECK_OUT: 'Absen pulang' };
 function Laporan({ role }: { role: string }) {
   const [u, setU] = useState('ALL'); const [a, setA] = useState(today().slice(0, 8) + '01'); const [b, setB] = useState(today()); const [busy, setBusy] = useState(false);
-  const [l, load] = useList('saved_reports', 'id,name,created_at,html');
+  const [l, load] = useList('saved_reports', 'id,name,created_at,html'); const [savedSearch, setSavedSearch] = useState('');
   const units = () => u === 'ALL' ? UNITS : [u];
   // Cetak melalui iframe pada tab aktif agar tidak bergantung pada izin pop-up browser.
   const prepareBrowserPrint = (html: string) => {
@@ -435,7 +452,7 @@ function Laporan({ role }: { role: string }) {
     <In label="Dari (YYYY-MM-DD)" value={a} onChangeText={setA} /><In label="Sampai (YYYY-MM-DD)" value={b} onChangeText={setB} />
     <Btn disabled={busy} t={busy ? 'Menyusun…' : role === 'ADMIN' ? 'Buat, simpan, dan cetak' : 'Buat dan cetak laporan'} onPress={make} />
     <Btn disabled={busy} t="Ekspor ke Excel (.xlsx)" onPress={xl} /></Card>
-    <Card><H t="Laporan tersimpan" />{!l.length && <Text>Belum ada.</Text>}{l.map(r => <View key={r.id} style={{ gap: 6, borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
+    <Card><H t="Laporan tersimpan" /><In label="Cari nama laporan" value={savedSearch} onChangeText={setSavedSearch} />{!l.length && <Text>Belum ada.</Text>}{l.filter(r => String(r.name ?? '').toLowerCase().includes(savedSearch.toLowerCase())).map(r => <View key={r.id} style={{ gap: 6, borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}>
       <Text style={{ fontWeight: '600' }}>{r.name}</Text><Text style={{ color: C.mut }}>Disimpan {String(r.created_at).slice(0, 10)}</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn disabled={busy} t="Cetak" onPress={() => printSaved(r.html)} /></View><View style={{ flex: 1 }}><Btn disabled={busy} soft t="Simpan PDF" onPress={() => pdf(r.html, r.name)} /></View>
         {role === 'ADMIN' && <Pressable onPress={async () => { const { error } = await supabase.from('saved_reports').delete().eq('id', r.id); if (error) return err(error); await load(); }} style={{ justifyContent: 'center' }}><Text style={{ color: C.red }}>Hapus</Text></Pressable>}</View></View>)}</Card></>);
