@@ -770,10 +770,15 @@ function PencarianGlobal() {
         supabase.from('activity_log').select('id,action,detail,created_at').ilike('detail', pat).limit(20)
       ]);
       const error = [p.error,a.error,l.error,h.error].find(Boolean); if (error) throw error;
+      const personIds = (p.data ?? []).map(x => x.id);
+      const att = personIds.length ? await supabase.from('attendance').select('id,user_id,work_date,kind,allowance').in('user_id', personIds).order('work_date',{ascending:false}).limit(50) : { data: [], error: null };
+      if (att.error) throw att.error;
+      const names = Object.fromEntries((p.data ?? []).map(x => [x.id, x.full_name]));
       setRows([
         ...(p.data ?? []).map(x => ({ key:'p'+x.id, kind:'Karyawan', title:x.full_name, sub:'@'+x.username+' · '+x.unit+' · '+x.role+(x.active?'':' · Nonaktif') })),
         ...(a.data ?? []).map(x => ({ key:'a'+x.id, kind:'Pengumuman', title:x.title, sub:(x.unit ?? 'Semua unit')+' · '+String(x.created_at).slice(0,10) })),
         ...(l.data ?? []).map(x => ({ key:'l'+x.id, kind:'Pengajuan', title:(x.profiles?.full_name ?? 'Karyawan')+' · '+x.type+' · '+x.day, sub:x.workflow_status+' · '+(x.reason ?? '') })),
+        ...(att.data ?? []).map(x => ({ key:'t'+x.id, kind:'Absensi', title:(names[x.user_id] ?? 'Karyawan')+' · '+x.work_date, sub:x.kind+' · '+(x.allowance ?? '-') })),
         ...(h.data ?? []).map(x => ({ key:'h'+x.id, kind:'Aktivitas', title:x.action, sub:x.detail+' · '+String(x.created_at).slice(0,16) }))
       ]);
     } catch(e:any) { err(e); } finally { setBusy(false); }
