@@ -35,7 +35,7 @@ export default function Admin() {
   const role = toUiRole(me?.role ?? 'admin');
   if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, padding: 24 }}><Skeleton /></View>;
   const mainItems = MAIN;
-  const managerHidden = ['Absensi saya', 'Lokasi', 'Koreksi', 'Denda', 'Cuti', 'Kalender', 'Periode'];
+  const managerHidden = ['Absensi saya', 'Lokasi', 'Koreksi', 'Denda', 'Cuti', 'Periode'];
   const menu = role === 'MANAGER' ? MORE.filter(([k]) => !managerHidden.includes(k)) : MORE;
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -684,8 +684,8 @@ function CutiAdmin() {
       <Btn disabled={!sel || !+delta} t="Simpan penyesuaian" onPress={async () => { const { error } = await supabase.from('cuti_adjust').insert({ user_id: sel.id, year: wib().getUTCFullYear(), delta: Math.trunc(+delta), note }); if (error) return; setDelta(''); setNote(''); load(); }} /></Card></>);
 }
 
-const TBL: any = { attendance_correction_requests: 'koreksi absensi', leave_requests: 'pengajuan', correction_requests: 'koreksi absensi', day_status: 'status harian', attendance: 'data absensi', periods: 'periode', holidays: 'kalender', advances: 'panjar', fine_ledger: 'catatan denda', cuti_adjust: 'jatah cuti', settings: 'pengaturan', locations: 'lokasi', announcements: 'pengumuman', devices: 'perangkat', profiles: 'akun', warning_letters: 'surat peringatan' };
-const VERB: any = { INSERT: 'menambah', UPDATE: 'mengubah', DELETE: 'menghapus' };
+const TBL: any = { attendance_correction_requests: 'koreksi absensi', leave_requests: 'pengajuan', correction_requests: 'koreksi absensi', day_status: 'status harian', attendance: 'data absensi', periods: 'periode', holidays: 'kalender', advances: 'panjar', fine_ledger: 'catatan denda', cuti_adjust: 'jatah cuti', settings: 'pengaturan', locations: 'lokasi', announcements: 'pengumuman', devices: 'perangkat', profiles: 'akun', warning_letters: 'surat peringatan', saved_reports: 'laporan tersimpan', user_unit_access: 'penugasan unit', attendance_correction_logs: 'riwayat koreksi', leave_approval_logs: 'riwayat persetujuan' };
+const VERB: any = { INSERT: 'menambahkan', UPDATE: 'memperbarui', DELETE: 'menghapus' };\nconst FIELD_LABEL: any = { full_name: 'nama lengkap', username: 'username', unit: 'unit kerja', active: 'status akun', role: 'hak akses', work_date: 'tanggal kerja', kind: 'jenis absensi', allowance: 'allowance', amount: 'jumlah', note: 'catatan', reason: 'alasan', status: 'status', title: 'judul', body: 'isi pengumuman', attachment_path: 'dokumen lampiran', day: 'tanggal', workflow_status: 'tahap persetujuan' };
 function Aktivitas() {
   const [l, setL] = useState<any[]>([]);
   const [pf] = useList('profiles', 'id,full_name', 'full_name');
@@ -724,7 +724,7 @@ function Aktivitas() {
           const role = ROLE_LABEL[x.role] ?? x.role ?? 'Sistem';
           return <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 8, paddingBottom: 4, gap: 3 }}>
             <Text style={{ fontWeight: '700' }}>{actor} ({role}) {VERB[op] ?? op ?? 'melakukan aktivitas'} {TBL[tb] ?? tb ?? ''}</Text>
-            <Text style={{ color: C.mut, fontSize: 12 }}>{x.created_at ? fdt(x.created_at) : '-'} · {String(x.detail ?? '-').slice(0, 180)}</Text>
+            <Text style={{ color: C.mut, fontSize: 12 }}>{x.created_at ? fdt(x.created_at) : '-'} · {String(x.detail ?? '-').replace(/kolom: ([^·]+)/, (_m: string, fields: string) => 'perubahan: ' + fields.split(',').map((v: string) => FIELD_LABEL[v.trim()] ?? v.trim()).join(', ')).slice(0, 180)}</Text>
           </View>;
         })}
       </Card>}
