@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'expo-router';
+import { useRouter, Link } from 'expo-router';
 import { View, Text, ScrollView, Switch, Alert, Pressable, Modal, Image, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
 import * as Print from 'expo-print';
@@ -341,9 +341,11 @@ function Pengajuan({ role }: { role: string }) {
           <Text style={{ fontWeight: '800', color: '#17724F' }}>📍 Lokasi selfie izin keluar kantor</Text>
           <Text>Latitude: {Number(x.location_lat).toFixed(6)} · Longitude: {Number(x.location_lng).toFixed(6)}</Text>
           {!!x.location_captured_at && <Text style={{ color: C.mut, fontSize: 12 }}>GPS direkam: {String(x.location_captured_at).replace('T', ' ').slice(0, 19)}</Text>}
-          <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps?q=${x.location_lat},${x.location_lng}`)}>
-            <Text style={{ color: C.pri, fontWeight: '800' }}>Buka lokasi di Google Maps ↗</Text>
-          </Pressable>
+          <Link href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${x.location_lat},${x.location_lng}`)}`} asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel="Buka lokasi selfie di Google Maps" style={{ minHeight: 44, justifyContent: 'center', paddingVertical: 8 }}>
+              <Text style={{ color: C.pri, fontWeight: '800', textDecorationLine: 'underline' }}>Buka lokasi di Google Maps ↗</Text>
+            </Pressable>
+          </Link>
         </View>}
         <Text style={{ color: C.mut, fontSize: 12 }}>Diajukan {String(submitted(x) ?? '').slice(0, 16).replace('T', ' ')}</Text>
         <Text style={{ fontWeight: '700', color: stageColor(status) }}>{stageText(status)}</Text>
