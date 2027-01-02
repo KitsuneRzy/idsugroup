@@ -487,7 +487,7 @@ function MonitoringAbsensi() {
     if (from > to) return notify('Tanggal awal tidak boleh melewati tanggal akhir.');
     setBusy(true);
     const [p, a] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,unit,role').eq('active', true).in('role', ['employee', 'unit_head']),
+      supabase.from('profiles').select('id,full_name,unit,role').eq('active', true).in('role', ['employee', 'unit_head', 'admin']),
       supabase.from('attendance').select('id,user_id,work_date,kind,captured_at,photo_path,lat,lng,in_radius,reason,allowance,overtime_hours,fine').gte('work_date', from).lte('work_date', to).order('captured_at', { ascending: false }).limit(500)
     ]);
     const error = p.error ?? a.error;
@@ -640,7 +640,7 @@ function ManagerDashboard() {
   const load = useCallback(async () => {
     setLoading(true); setErrorText('');
     const [p, a, lvToday, lvPending, cr] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt').eq('active', true).in('role', ['employee', 'unit_head']),
+      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt').eq('active', true).in('role', ['employee', 'unit_head', 'admin']),
       supabase.from('attendance').select('user_id,work_date,kind,allowance').gte('work_date', days[0]).lte('work_date', days[6]),
       supabase.from('leave_requests').select('id,user_id,type,workflow_status').eq('day', today()).eq('workflow_status', 'APPROVED'),
       supabase.from('leave_requests').select('id').eq('workflow_status', 'PENDING_MANAGER'),
@@ -991,7 +991,7 @@ function AnalisisDisiplin() {
     if(a>b) return notify('Tanggal awal tidak boleh melewati tanggal akhir');
     setBusy(true);
     const [p,at]=await Promise.all([
-      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt').eq('active',true).in('role',['employee','unit_head']).order('full_name'),
+      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt').eq('active',true).in('role',['employee','unit_head','admin']).order('full_name'),
       supabase.from('attendance').select('user_id,work_date,allowance').eq('kind','CHECK_IN').gte('work_date',a).lte('work_date',b)
     ]);
     const e=p.error ?? at.error; if(e){err(e);setBusy(false);return;}
