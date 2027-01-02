@@ -551,7 +551,7 @@ function ManagerDisciplinePanel() {
     if (!ps.length) { setProfiles([]); setAttendance([]); setLeaves([]); setHolidays([]); setBusy(false); return; }
     const start = ps.map(x => x.starts_on).sort()[0];
     const [p,a,l,h] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt,employment_start_date').eq('active',true).in('role',['employee','unit_head']),
+      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt,employment_start_date').eq('active',true).in('role',['employee','unit_head','admin']),
       supabase.from('attendance').select('user_id,work_date,kind,allowance').gte('work_date',start).lte('work_date',now),
       supabase.from('leave_requests').select('user_id,day').eq('workflow_status','APPROVED').gte('day',start).lte('day',now),
       supabase.from('holidays').select('day').gte('day',start).lte('day',now)
@@ -1000,7 +1000,7 @@ function AnalisisDisiplin() {
     setBusy(false);
   };
   useEffect(()=>{void load();},[]);
-  return <><Card><H t="Analisis kedisiplinan karyawan" /><Text style={{color:C.mut}}>Mengukur keterlambatan berdasarkan catatan CHECK_IN pada rentang tanggal. Hari tanpa jadwal tidak otomatis dianggap alfa.</Text><Chips opts={['ALL',...UNITS]} v={unit} set={setUnit}/><In label="Dari (YYYY-MM-DD)" value={a} onChangeText={setA}/><In label="Sampai (YYYY-MM-DD)" value={b} onChangeText={setB}/><Btn disabled={busy} t={busy?'Menghitung…':'Terapkan analisis'} onPress={load}/></Card>
+  return <><Card><H t="Analisis kedisiplinan seluruh karyawan (termasuk Admin)" /><Text style={{color:C.mut}}>Mengukur kedisiplinan seluruh karyawan yang wajib melakukan absensi, termasuk Admin. Perbedaan role hanya menentukan kewenangan aplikasi, bukan mengecualikan Admin dari analisis. Hari tanpa jadwal tidak otomatis dianggap alfa.</Text><Chips opts={['ALL',...UNITS]} v={unit} set={setUnit}/><In label="Dari (YYYY-MM-DD)" value={a} onChangeText={setA}/><In label="Sampai (YYYY-MM-DD)" value={b} onChangeText={setB}/><Btn disabled={busy} t={busy?'Menghitung…':'Terapkan analisis'} onPress={load}/></Card>
     {rows.map(x=><Card key={x.id}><View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{fontWeight:'800',flex:1}}>{x.full_name}</Text><Text style={{fontWeight:'800',color:x.late?C.red:C.ok}}>{x.punctual}% tepat waktu</Text></View><Text style={{color:C.mut}}>{x.unit} · {x.total} kali absen masuk · terlambat {x.late} · allowance A1 {x.a1} · A2 {x.a2}</Text></Card>)}
     {!busy&&!rows.length&&<Card><Text>Tidak ada data pada periode ini.</Text></Card>}
   </>;
