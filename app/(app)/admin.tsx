@@ -34,7 +34,7 @@ export default function Admin() {
   }, [router]);
   const role = toUiRole(me?.role ?? 'admin');
   if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, padding: 24 }}><Skeleton /></View>;
-  const mainItems = role === 'MANAGER' ? [...MAIN, { k: 'Absensi', icon: '🕘', label: 'Absensi' }] : MAIN;
+  const mainItems = role === 'MANAGER'\n    ? [{ k: 'Ringkasan', icon: '📊', label: 'Ringkasan' }, { k: 'Pengajuan', icon: '✅', label: 'Pengajuan' }, { k: 'Absensi', icon: '🕘', label: 'Absensi' }, { k: 'Karyawan', icon: '👥', label: 'Karyawan' }, { k: 'Laporan', icon: '📄', label: 'Laporan' }, { k: '__more', icon: '⋯', label: 'Lainnya' }]\n    : [{ k: 'Ringkasan', icon: '🛠️', label: t === 'Ringkasan' ? 'Absensi saya' : 'Panel Admin' }, { k: 'Absensi', icon: '🕘', label: 'Absensi' }, ...MAIN.filter(x => !['Ringkasan', '__more'].includes(x.k)), { k: '__more', icon: '⋯', label: 'Lainnya' }];
   // Manager hanya mendapat menu pengawasan, pelaporan, dan keputusan akhir.
   const managerAllowed = ['Absensi', 'Monitoring Absensi', 'Pencarian', 'Arsip Dokumen', 'Surat', 'Riwayat Aktivitas', 'Profil'];
   const menu = role === 'MANAGER' ? MORE.filter(([k]) => managerAllowed.includes(k)) : MORE;
@@ -52,7 +52,7 @@ export default function Admin() {
         {role === 'ADMIN' && t === 'Koreksi' && <Koreksi role={role} />}{role === 'ADMIN' && t === 'Pengumuman' && <Pengumuman />}{role === 'ADMIN' && t === 'Perangkat' && <Perangkat />}{role === 'ADMIN' && t === 'Lokasi' && <Lokasi />}{role === 'ADMIN' && t === 'Pengaturan' && <Pengaturan />}
         {role === 'MANAGER' && (t === 'Absensi' || t === 'Monitoring Absensi') && <MonitoringAbsensi />}{t === 'Riwayat Aktivitas' && <Aktivitas />}{t === 'Pencarian' && <PencarianGlobal />}{t === 'Arsip Dokumen' && <ArsipDokumen />}{t === 'Profil' && <ProfilStaff />}
       </ScrollView>
-      <Island items={mainItems} active={mainItems.some(x => x.k === t) ? t : '__more'} onPress={k => (k === '__more' ? setMore(true) : setTab(k))} />
+      <Island items={mainItems} active={mainItems.some(x => x.k === t) ? t : '__more'} onPress={k => { if (k === '__more') setMore(true); else if (role === 'ADMIN' && k === 'Ringkasan' && t === 'Ringkasan') router.push('/(app)/absen'); else setTab(k); }} />
       <Modal visible={more} transparent animationType="fade" onRequestClose={() => setMore(false)}>
         <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={() => setMore(false)}>
           <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, gap: 10 }}>
