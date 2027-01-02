@@ -34,7 +34,9 @@ export default function Admin() {
   }, [router]);
   const role = toUiRole(me?.role ?? 'admin');
   if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, padding: 24 }}><Skeleton /></View>;
-  const mainItems = role === 'MANAGER'\n    ? [{ k: 'Ringkasan', icon: '📊', label: 'Ringkasan' }, { k: 'Pengajuan', icon: '✅', label: 'Pengajuan' }, { k: 'Absensi', icon: '🕘', label: 'Absensi' }, { k: 'Karyawan', icon: '👥', label: 'Karyawan' }, { k: 'Laporan', icon: '📄', label: 'Laporan' }, { k: '__more', icon: '⋯', label: 'Lainnya' }]\n    : [{ k: 'Ringkasan', icon: '🛠️', label: t === 'Ringkasan' ? 'Absensi saya' : 'Panel Admin' }, { k: 'Absensi', icon: '🕘', label: 'Absensi' }, ...MAIN.filter(x => !['Ringkasan', '__more'].includes(x.k)), { k: '__more', icon: '⋯', label: 'Lainnya' }];
+  const mainItems = role === 'MANAGER'
+    ? [{ k: 'Ringkasan', icon: '📊', label: 'Ringkasan' }, { k: 'Pengajuan', icon: '✅', label: 'Pengajuan' }, { k: 'Absensi', icon: '🕘', label: 'Absensi' }, { k: 'Karyawan', icon: '👥', label: 'Karyawan' }, { k: 'Laporan', icon: '📄', label: 'Laporan' }, { k: '__more', icon: '⋯', label: 'Lainnya' }]
+    : [{ k: 'Ringkasan', icon: '🛠️', label: t === 'Ringkasan' ? 'Absensi saya' : 'Panel Admin' }, { k: 'Absensi', icon: '🕘', label: 'Absensi' }, ...MAIN.filter(x => !['Ringkasan', '__more'].includes(x.k)), { k: '__more', icon: '⋯', label: 'Lainnya' }];
   // Manager hanya mendapat menu pengawasan, pelaporan, dan keputusan akhir.
   const managerAllowed = ['Absensi', 'Monitoring Absensi', 'Pencarian', 'Arsip Dokumen', 'Surat', 'Riwayat Aktivitas', 'Profil'];
   const menu = role === 'MANAGER' ? MORE.filter(([k]) => managerAllowed.includes(k)) : MORE;
