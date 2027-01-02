@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase';
 import { EmpIsland } from '../../lib/Nav';
 import { Avatar, avatarUrl } from '../../lib/media';
 import { Btn, Card, C, H, Hero, toast } from '../../lib/ui';
+import ProfileSettings from '../../lib/ProfileSettings';
 export default function Profil() {
   const router = useRouter(); const [me, setMe] = useState<any>(null); const [busy, setBusy] = useState(false);
   const load = async () => { const { data: { user } } = await supabase.auth.getUser(); const { data } = await supabase.from('profiles').select('*').eq('id', user!.id).single(); setMe(data); };
@@ -34,6 +35,6 @@ export default function Profil() {
           <Text style={{ fontSize: 20, fontWeight: '800' }}>{me?.full_name}</Text><Text style={{ color: C.mut }}>@{me?.username} · Unit {me?.unit}</Text></View></Card>
         <Card><H t="Foto profil" /><Text style={{ color: C.mut }}>Foto otomatis dikecilkan agar hemat kuota.</Text>
           <Btn disabled={busy} t={busy ? 'Mengunggah…' : '📷 Ambil foto dengan kamera'} onPress={() => change(true)} /><Btn disabled={busy} soft t="🖼️ Pilih dari galeri" onPress={() => change(false)} /></Card>
-        <Card><H t="Akun" /><Btn red t="Keluar dari aplikasi" onPress={() => supabase.auth.signOut()} /></Card>
+        <ProfileSettings role={me?.role ?? 'employee'} /><Card><H t="Akun" /><Btn red t="Keluar dari aplikasi" onPress={() => supabase.auth.signOut()} /></Card>
       </View></ScrollView><EmpIsland active="profil" /></>);
 }

@@ -12,7 +12,7 @@ export default function PasswordCard() {
       const { data: { user } } = await supabase.auth.getUser();
       const tmp = createClient(process.env.EXPO_PUBLIC_SUPABASE_URL!, process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
       const { error: e1 } = await tmp.auth.signInWithPassword({ email: user!.email!, password: o }); if (e1) return toast('Password lama salah', 'err');
-      const { error } = await supabase.auth.updateUser({ password: n }); if (error) return toast('Gagal mengubah password: ' + error.message, 'err');
+      const { error } = await supabase.auth.updateUser({ password: n, data: { password_enabled: true } }); if (error) return toast('Gagal mengubah password: ' + error.message, 'err');
       toast('Password berhasil diubah'); setO(''); setN(''); setC('');
     } finally { setBusy(false); }
   }

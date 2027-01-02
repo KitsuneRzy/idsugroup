@@ -37,7 +37,6 @@ Deno.serve(async (req) => {
     const rawRole = String(body.role ?? 'employee').trim().toLowerCase();
     const roleMap: Record<string, string> = {
       employee: 'employee', karyawan: 'employee',
-      unit_head: 'unit_head', kepala_unit: 'unit_head',
       admin: 'admin', manager: 'manager',
     };
     const role = roleMap[rawRole];
@@ -46,7 +45,20 @@ Deno.serve(async (req) => {
       return json({ error: 'Username harus 3–32 karakter: huruf kecil, angka, titik, garis bawah, atau tanda hubung' }, 400);
     }
     if (!fullName) return json({ error: 'Nama lengkap wajib diisi' }, 400);
-    if (!role) return json({ error: 'Tingkat akun tidak valid' }, 400);
+    const employmentStartDate = body.employment_start_date == null ? '' : String(body.employment_start_date).trim();
+    if (role === 'employee' && !/^\d{4}-\d{2}-\d{2}$/.test(employmentStartDate)) return json({ error: 'Tanggal pertama masuk kerja wajib diisi dengan format YYYY-MM-DD' }, 400);
+    if (role === 'employee') {
+      const parsedHireDate = new Date(employmentStartDate + 'T00:00:00Z');
+      if (Number.isNaN(parsedHireDate.getTime()) || parsedHireDate.toISOString().slice(0, 10) !== employmentStartDate) {
+        return json({ error: 'Tanggal pertama masuk kerja tidak valid' }, 400);
+      }
+      const { data: tzSetting } = await sb.from('settings').select('value').eq('key', 'tz').maybeSingle();
+      const companyToday = new Intl.DateTimeFormat('en-CA', {
+        timeZone: tzSetting?.value || 'Asia/Jayapura', year: 'numeric', month: '2-digit', day: '2-digit',
+      }).format(new Date());
+      if (employmentStartDate > companyToday) return json({ error: 'Tanggal masuk kerja tidak boleh di masa depan' }, 400);
+    }
+    if (!role || role === 'unit_head') return json({ error: 'Tingkat akun tidak valid. Gunakan employee, admin, atau manager.' }, 400);
 
     let unitCodes: string[];
     if (role === 'manager') {
@@ -93,6 +105,7 @@ Deno.serve(async (req) => {
       active: true,
       exempt: false,
       device_revoked: false,
+      employment_start_date: role === 'employee' ? employmentStartDate : null,
     });
     if (profileError) {
       await sb.auth.admin.deleteUser(created.user.id);

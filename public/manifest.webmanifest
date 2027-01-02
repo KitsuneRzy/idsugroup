@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "IDSU Absensi",
+  "short_name": "IDSU Absensi",
+  "description": "Sistem absensi dan administrasi karyawan IDSU Group.",
+  "lang": "id-ID",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F1F4FB",
+  "theme_color": "#0B3FCB",
+  "icons": [
+    {
+      "src": "/idsu-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

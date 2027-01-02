@@ -12,7 +12,7 @@ export async function buildAll(units: string[], a: string, b: string) {
   const td = new Date(Date.now() + TZ_OFFSET * 3600e3).toISOString().slice(0, 10), end = b > td ? td : b;
   const q = (t: string) => supabase.from(t).select('*').range(0, 9999);
   const [pf, at, ds, ad, hl, lv] = await Promise.all([
-    supabase.from('profiles').select('*').in('unit', units).eq('active', true).order('full_name'),
+    supabase.from('profiles').select('*').in('unit', units).eq('active', true).in('role', ['employee', 'unit_head', 'admin']).order('full_name'),
     q('attendance').gte('work_date', a).lte('work_date', end), q('day_status').gte('work_date', a).lte('work_date', end), q('advances'), q('holidays'), q('leave_requests').gte('day', a).lte('day', end)]);
   const hol = new Set((hl.data ?? []).map((h: any) => h.day)), dates: string[] = [];
   for (let d = new Date(a + 'T00:00:00Z'); d.toISOString().slice(0, 10) <= end; d = new Date(d.getTime() + 864e5)) dates.push(d.toISOString().slice(0, 10));

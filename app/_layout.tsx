@@ -22,6 +22,14 @@ export default function Root() {
     router.replace(uiRole === 'MANAGER' ? '/(app)/admin' : '/(app)/absen');
   }
   useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const style = document.createElement('style');
+    style.id = 'idsu-interface-text-behavior';
+    style.textContent = "#root *, #__next * { -webkit-user-select: none !important; user-select: none !important; cursor: default; } input, textarea, [contenteditable=true], [role=textbox] { -webkit-user-select: text !important; user-select: text !important; cursor: text !important; } button, a, [role=button] { cursor: pointer; }";
+    document.head.appendChild(style);
+    return () => style.remove();
+  }, []);
+  useEffect(() => {
     if (CONFIG_ERROR) { setReady(true); return; }
     initDevice().then(async () => { const { data } = await supabase.auth.getSession(); setReady(true); guard(data.session); });
     const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { if (e === 'SIGNED_IN' || e === 'SIGNED_OUT') setTimeout(() => guard(s), 0); });

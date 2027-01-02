@@ -36,7 +36,8 @@
     "react-native-screens": "~4.31.0",
     "react-native-url-polyfill": "^4.0.0",
     "react-native-web": "^0.21.4",
-    "xlsx": "^0.18.5"
+    "xlsx": "^0.18.5",
+    "html2pdf.js": "^0.10.3"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",

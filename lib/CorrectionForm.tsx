@@ -121,7 +121,7 @@ export default function CorrectionForm({ role, onClose, onDone }: {
     <Modal transparent animationType="slide" onRequestClose={onClose}>
       <View style={s.ov}><View style={s.sheet}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10 }}>
         <Text style={{ fontSize: 18, fontWeight: '800' }}>Ajukan koreksi absensi</Text>
-        <Text style={{ color: C.mut }}>Pilih catatan absensi milik Anda. Pengajuan akan melalui kepala unit (jika ada), admin, lalu keputusan akhir manager.</Text>
+        <Text style={{ color: C.mut }}>Pilih catatan absensi milik Anda. Pengajuan akan diperiksa admin terlebih dahulu, lalu diteruskan kepada manager untuk keputusan akhir.</Text>
         {!rows.length && <Text style={{ color: C.mut }}>Belum ada catatan absensi yang dapat dikoreksi.</Text>}
         {!!rows.length && <>
           <Text style={{ fontWeight: '700' }}>Catatan absensi</Text>

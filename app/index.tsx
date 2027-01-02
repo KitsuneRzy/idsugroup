@@ -22,8 +22,8 @@ export default function Login() {
         <Text style={s.h}>Absensi{'\n'}IdsuGroup</Text><Text style={{ color: '#fffc' }}>BIRUNI · BASF · BASC · IDSUCON</Text>
       </LinearGradient>
       <View style={s.card}>
-        <TextInput style={s.i} placeholder="Username" autoCapitalize="none" value={u} onChangeText={t => { setU(t); setAskPw(false); setErr(''); }} />
-        {askPw && <TextInput style={s.i} placeholder="Password" secureTextEntry value={pw} onChangeText={setPw} autoFocus />}
+        <TextInput style={s.i} placeholder="Username" autoCapitalize="none" value={u} onChangeText={t => { setU(t); setAskPw(false); setErr(''); }} returnKeyType="go" onSubmitEditing={go} blurOnSubmit={false} />
+        {askPw && <TextInput style={s.i} placeholder="Password" secureTextEntry value={pw} onChangeText={setPw} autoFocus returnKeyType="go" onSubmitEditing={go} />}
         {!!err && <Text style={{ color: '#C62828' }}>{err}</Text>}
         <Btn disabled={busy} t={busy ? 'Memeriksa…' : 'Masuk'} onPress={go} />
       </View>
