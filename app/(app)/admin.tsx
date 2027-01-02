@@ -34,11 +34,11 @@ export default function Admin() {
   }, [router]);
   const role = toUiRole(me?.role ?? 'admin');
   if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, padding: 24 }}><Skeleton /></View>;
-  const mainItems = MAIN;
+  const mainItems = role === 'MANAGER' ? [...MAIN, { k: 'Absensi', icon: '🕘', label: 'Absensi' }] : MAIN;
   // Manager hanya mendapat menu pengawasan, pelaporan, dan keputusan akhir.
-  const managerAllowed = ['Monitoring Absensi', 'Pencarian', 'Arsip Dokumen', 'Surat', 'Riwayat Aktivitas', 'Profil'];
+  const managerAllowed = ['Absensi', 'Monitoring Absensi', 'Pencarian', 'Arsip Dokumen', 'Surat', 'Riwayat Aktivitas', 'Profil'];
   const menu = role === 'MANAGER' ? MORE.filter(([k]) => managerAllowed.includes(k)) : MORE;
-  const managerTabs = ['Ringkasan', 'Pengajuan', 'Karyawan', 'Laporan', ...managerAllowed];
+  const managerTabs = ['Ringkasan', 'Pengajuan', 'Karyawan', 'Laporan', 'Absensi', ...managerAllowed];
   const setTab = (next: string) => {
     if (role === 'MANAGER' && !managerTabs.includes(next)) return;
     setT(next);
@@ -50,7 +50,7 @@ export default function Admin() {
         {t === 'Ringkasan' && role === 'ADMIN' && <AdminReminders onOpen={() => setT('Pengajuan')} />}{t === 'Ringkasan' && (role === 'MANAGER' ? <ManagerDashboard /> : <Ringkasan />)}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
         {role === 'ADMIN' && t === 'Periode' && <Periode />}{role === 'ADMIN' && t === 'Kalender' && <Kalender />}{role === 'ADMIN' && t === 'Panjar' && <Panjar />}{role === 'ADMIN' && t === 'Denda' && <Denda />}{role === 'ADMIN' && t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat role={role} />}
         {role === 'ADMIN' && t === 'Koreksi' && <Koreksi role={role} />}{role === 'ADMIN' && t === 'Pengumuman' && <Pengumuman />}{role === 'ADMIN' && t === 'Perangkat' && <Perangkat />}{role === 'ADMIN' && t === 'Lokasi' && <Lokasi />}{role === 'ADMIN' && t === 'Pengaturan' && <Pengaturan />}
-        {role === 'MANAGER' && t === 'Monitoring Absensi' && <MonitoringAbsensi />}{t === 'Riwayat Aktivitas' && <Aktivitas />}{t === 'Pencarian' && <PencarianGlobal />}{t === 'Arsip Dokumen' && <ArsipDokumen />}{t === 'Profil' && <ProfilStaff />}
+        {role === 'MANAGER' && (t === 'Absensi' || t === 'Monitoring Absensi') && <MonitoringAbsensi />}{t === 'Riwayat Aktivitas' && <Aktivitas />}{t === 'Pencarian' && <PencarianGlobal />}{t === 'Arsip Dokumen' && <ArsipDokumen />}{t === 'Profil' && <ProfilStaff />}
       </ScrollView>
       <Island items={mainItems} active={mainItems.some(x => x.k === t) ? t : '__more'} onPress={k => (k === '__more' ? setMore(true) : setTab(k))} />
       <Modal visible={more} transparent animationType="fade" onRequestClose={() => setMore(false)}>
@@ -483,14 +483,17 @@ function MonitoringAbsensi() {
   const [from, setFrom] = useState(today().slice(0, 8) + '01');
   const [to, setTo] = useState(today());
   const [unit, setUnit] = useState('ALL');
+  const [employee, setEmployee] = useState('ALL');
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const photoUrls = useSignedUrls('photos', rows.map(x => x.photo_path));
   const load = async () => {
     if (from > to) return notify('Tanggal awal tidak boleh melewati tanggal akhir.');
     setBusy(true);
     const [p, a] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,unit,role').eq('active', true).in('role', ['employee', 'unit_head', 'admin']),
-      supabase.from('attendance').select('id,user_id,work_date,kind,captured_at,photo_path,lat,lng,in_radius,reason,allowance,overtime_hours,fine').gte('work_date', from).lte('work_date', to).order('captured_at', { ascending: false }).limit(500)
+      supabase.from('profiles').select('id,full_name,unit,role').eq('active', true).in('role', ['employee', 'unit_head', 'admin']).order('full_name'),
+      supabase.from('attendance').select('id,user_id,work_date,kind,captured_at,photo_path,lat,lng,in_radius,reason,allowance,overtime_hours,fine').gte('work_date', from).lte('work_date', to).order('captured_at', { ascending: false }).limit(1000)
     ]);
     const error = p.error ?? a.error;
     if (error) { err(error); setBusy(false); return; }
@@ -500,41 +503,53 @@ function MonitoringAbsensi() {
     setBusy(false);
   };
   useEffect(() => { void load(); }, []);
+  const employees = Object.values(profiles).filter((p: any) => unit === 'ALL' || p.unit === unit).sort((a: any, b: any) => a.full_name.localeCompare(b.full_name));
   const shown = rows.filter(x => {
     const p = profiles[x.user_id];
     return (unit === 'ALL' || p?.unit === unit) &&
+      (employee === 'ALL' || x.user_id === employee) &&
       [p?.full_name, p?.unit, x.work_date, x.kind, x.reason].join(' ').toLowerCase().includes(search.toLowerCase());
   });
+  const grouped: Record<string, any[]> = {};
+  shown.forEach(x => { (grouped[x.user_id] ??= []).push(x); });
   const label: any = { CHECK_IN: 'Absen masuk', MIDDAY: 'Absen siang', CHECK_OUT: 'Absen pulang' };
+  const openPhoto = (path: string) => { const uri = photoUrls[path]; if (uri) setPhoto(uri); };
   return (<>
-    <Card><H t="Monitoring absensi seluruh unit" /><Text style={{ color: C.mut }}>Mode pengawasan: Manager dapat melihat catatan absensi, foto, waktu, dan lokasi tanpa mengubah data absensi.</Text>
-      <Chips opts={['ALL', ...UNITS]} v={unit} set={setUnit} />
+    <Card><H t="Absensi per karyawan" /><Text style={{ color: C.mut }}>Pilih unit untuk memisahkan daftar karyawan. Setiap karyawan ditampilkan dalam kelompok tersendiri, lengkap dengan thumbnail foto absensi yang dapat dibuka ukuran penuh. Termasuk karyawan dan Admin yang wajib melakukan absensi.</Text>
+      <Text style={{ fontWeight: '700' }}>Filter unit</Text><Chips opts={['ALL', ...UNITS]} v={unit} set={v => { setUnit(v); setEmployee('ALL'); }} />
+      <Text style={{ fontWeight: '700' }}>Filter karyawan</Text><Chips opts={['ALL', ...employees.map((p: any) => p.full_name)]} v={employee === 'ALL' ? 'ALL' : (profiles[employee]?.full_name ?? 'ALL')} set={v => setEmployee(v === 'ALL' ? 'ALL' : (employees.find((p: any) => p.full_name === v) as any)?.id ?? 'ALL')} />
       <In label="Dari tanggal (YYYY-MM-DD)" value={from} onChangeText={setFrom} />
       <In label="Sampai tanggal (YYYY-MM-DD)" value={to} onChangeText={setTo} />
       <In label="Cari nama, unit, tanggal, atau jenis absensi" value={search} onChangeText={setSearch} />
       <Btn disabled={busy} t={busy ? 'Memuat…' : 'Terapkan filter'} onPress={load} />
-      <Text style={{ color: C.mut, fontSize: 12 }}>Maksimal 500 catatan per pencarian. Gunakan rentang tanggal lebih pendek jika data belum lengkap.</Text>
+      <Text style={{ color: C.mut, fontSize: 12 }}>Maksimal 1.000 catatan per pencarian. Foto dibuka dari thumbnail dan tautannya bersifat privat sementara.</Text>
     </Card>
     <Card><H t={`Hasil monitoring · ${shown.length} catatan`} />
       {!shown.length && <Text style={{ color: C.mut }}>Tidak ada catatan pada filter ini.</Text>}
-      {shown.map(x => {
-        const p = profiles[x.user_id] ?? {};
-        return <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 10, paddingBottom: 8, gap: 5 }}>
-          <Text style={{ fontWeight: '800' }}>{p.full_name ?? 'Karyawan'} · {p.unit ?? '-'}</Text>
-          <Text>{x.work_date} · {label[x.kind] ?? x.kind}</Text>
-          <Text style={{ color: C.mut, fontSize: 12 }}>Waktu: {x.captured_at ? String(x.captured_at).replace('T', ' ').slice(0, 19) : '-'} · Allowance: {x.allowance ?? '-'}</Text>
-          {!!x.reason && <Text style={{ color: C.mut }}>Catatan: {x.reason}</Text>}
-          {x.in_radius != null && <Text style={{ color: x.in_radius ? C.ok : C.red, fontWeight: '700' }}>{x.in_radius ? 'Dalam radius lokasi' : 'Di luar radius lokasi'}</Text>}
-          {x.photo_path && <SignedImg bucket="photos" path={x.photo_path} size={112} />}
-          {x.lat != null && x.lng != null && <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps?q=${x.lat},${x.lng}`)}>
-            <Text style={{ color: C.pri, fontWeight: '800' }}>📍 Lihat GPS di Google Maps</Text>
-          </Pressable>}
+      {Object.entries(grouped).map(([userId, records]) => {
+        const p = profiles[userId] ?? {};
+        return <View key={userId} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 12, paddingBottom: 8, gap: 8 }}>
+          <Text style={{ fontWeight: '800', fontSize: 16 }}>{p.full_name ?? 'Karyawan'}</Text>
+          <Text style={{ color: C.mut }}>{p.unit ?? '-'} · {records.length} catatan absensi</Text>
+          {records.map(x => <View key={x.id} style={{ backgroundColor: C.soft, borderRadius: 14, padding: 10, gap: 6 }}>
+            <Text style={{ fontWeight: '700' }}>{x.work_date} · {label[x.kind] ?? x.kind}</Text>
+            <Text style={{ color: C.mut, fontSize: 12 }}>Waktu: {x.captured_at ? String(x.captured_at).replace('T', ' ').slice(0, 19) : '-'} · Allowance: {x.allowance ?? '-'}</Text>
+            {!!x.reason && <Text style={{ color: C.mut }}>Catatan: {x.reason}</Text>}
+            {x.in_radius != null && <Text style={{ color: x.in_radius ? C.ok : C.red, fontWeight: '700' }}>{x.in_radius ? 'Dalam radius lokasi' : 'Di luar radius lokasi'}</Text>}
+            {!!x.photo_path && <Pressable onPress={() => openPhoto(x.photo_path)} accessibilityRole="button" accessibilityLabel="Buka foto absensi">
+              {photoUrls[x.photo_path] ? <Image source={{ uri: photoUrls[x.photo_path] }} style={{ width: 116, height: 116, borderRadius: 14, backgroundColor: C.line }} /> : <View style={{ width: 116, height: 116, borderRadius: 14, backgroundColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.mut }}>Memuat foto…</Text></View>}
+              <Text style={{ color: C.pri, fontWeight: '700' }}>Buka foto ukuran penuh ↗</Text>
+            </Pressable>}
+            {x.lat != null && x.lng != null && <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps?q=${x.lat},${x.lng}`)}>
+              <Text style={{ color: C.pri, fontWeight: '800' }}>📍 Lihat GPS di Google Maps</Text>
+            </Pressable>}
+          </View>)}
         </View>;
       })}
     </Card>
+    <Viewer uri={photo} onClose={() => setPhoto(null)} />
   </>);
 }
-
 
 function ManagerDisciplinePanel() {
   const [periods, setPeriods] = useState<any[]>([]);
