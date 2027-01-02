@@ -533,6 +533,98 @@ function MonitoringAbsensi() {
   </>);
 }
 
+
+function ManagerDisciplinePanel() {
+  const [periods, setPeriods] = useState<any[]>([]);
+  const [profiles, setProfiles] = useState<any[]>([]);
+  const [attendance, setAttendance] = useState<any[]>([]);
+  const [leaves, setLeaves] = useState<any[]>([]);
+  const [holidays, setHolidays] = useState<string[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [errorText, setErrorText] = useState('');
+  const load = useCallback(async () => {
+    setBusy(true); setErrorText('');
+    const now = today();
+    const { data: active, error: pe } = await supabase.from('periods').select('unit,starts_on,ends_on').eq('status','OPEN').lte('starts_on',now).gte('ends_on',now);
+    if (pe) { setErrorText(pe.message); setBusy(false); return; }
+    const ps = active ?? []; setPeriods(ps);
+    if (!ps.length) { setProfiles([]); setAttendance([]); setLeaves([]); setHolidays([]); setBusy(false); return; }
+    const start = ps.map(x => x.starts_on).sort()[0];
+    const [p,a,l,h] = await Promise.all([
+      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt,employment_start_date').eq('active',true).in('role',['employee','unit_head']),
+      supabase.from('attendance').select('user_id,work_date,kind,allowance').gte('work_date',start).lte('work_date',now),
+      supabase.from('leave_requests').select('user_id,day').eq('workflow_status','APPROVED').gte('day',start).lte('day',now),
+      supabase.from('holidays').select('day').gte('day',start).lte('day',now)
+    ]);
+    const failed = p.error || a.error || l.error || h.error;
+    if (failed) setErrorText(failed.message);
+    setProfiles(p.data ?? []); setAttendance(a.data ?? []); setLeaves(l.data ?? []);
+    setHolidays((h.data ?? []).map((x:any) => x.day)); setBusy(false);
+  }, []);
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => { void load(); }, 60000);
+    const ch = supabase.channel('manager-discipline-live')
+      .on('postgres_changes',{event:'*',schema:'public',table:'attendance'},() => { void load(); })
+      .on('postgres_changes',{event:'*',schema:'public',table:'leave_requests'},() => { void load(); })
+      .on('postgres_changes',{event:'*',schema:'public',table:'periods'},() => { void load(); })
+      .on('postgres_changes',{event:'*',schema:'public',table:'holidays'},() => { void load(); }).subscribe();
+    return () => { clearInterval(timer); supabase.removeChannel(ch); };
+  },[load]);
+  const current = periods.filter(x => x.starts_on <= today() && x.ends_on >= today());
+  const byUnit: Record<string,any> = Object.fromEntries(current.map(x => [x.unit,x]));
+  const holidaySet = new Set(holidays);
+  const leaveSet = new Set(leaves.map(x => x.user_id + '|' + x.day));
+  const people = profiles.filter(x => byUnit[x.unit] && !(x.unit === 'IDSUCON' && x.is_head && x.exempt));
+  const dueSet = new Set<string>();
+  people.forEach(person => {
+    const period = byUnit[person.unit];
+    const start = person.employment_start_date && person.employment_start_date > period.starts_on ? person.employment_start_date : period.starts_on;
+    const end = period.ends_on < today() ? period.ends_on : today();
+    const d = new Date(start + 'T12:00:00'), last = new Date(end + 'T12:00:00');
+    while (d <= last) {
+      const day = d.toISOString().slice(0,10);
+      if (d.getDay() !== 0 && !holidaySet.has(day) && !leaveSet.has(person.id + '|' + day)) dueSet.add(person.id + '|' + day);
+      d.setDate(d.getDate()+1);
+    }
+  });
+  const checks = attendance.filter(x => x.kind === 'CHECK_IN' && dueSet.has(x.user_id + '|' + x.work_date));
+  const attendedSet = new Set(checks.map(x => x.user_id + '|' + x.work_date));
+  const lateSet = new Set(checks.filter(x => x.allowance === 'LATE').map(x => x.user_id + '|' + x.work_date));
+  const rate = dueSet.size ? Math.min(100,Math.round(attendedSet.size/dueSet.size*100)) : 0;
+  const punctual = attendedSet.size ? Math.round((attendedSet.size-lateSet.size)/attendedSet.size*100) : 0;
+  const units = [...new Set(people.map(x => x.unit))].sort().map(unit => {
+    const ids = new Set(people.filter(x => x.unit === unit).map(x => x.id));
+    const due = [...dueSet].filter(k => ids.has(k.split('|')[0])).length;
+    const done = [...attendedSet].filter(k => ids.has(k.split('|')[0])).length;
+    return {unit,due,done,rate:due?Math.min(100,Math.round(done/due*100)):0};
+  }).sort((x,y) => y.rate-x.rate);
+  const from = current.map(x => x.starts_on).sort()[0];
+  const until = current.map(x => x.ends_on).sort().slice(-1)[0];
+  return <Card>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><H t="Analisis kedisiplinan periode berjalan"/><Text style={{color:C.mut,fontSize:11}}>{busy?'Memperbarui…':'Live'}</Text></View>
+    {!current.length ? <Text style={{color:C.mut}}>Belum ada periode OPEN yang sedang berjalan. Analisis aktif otomatis setelah periode dibuka.</Text> : <>
+      <Text style={{color:C.mut,fontSize:12}}>Periode aktif: {from} — {until}. Diperbarui otomatis setiap menit dan saat data berubah.</Text>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:9}}>
+        <View style={{flexBasis:'47%',flexGrow:1}}><Kpi n={rate+'%'} label="Kepatuhan kehadiran" color={rate>=90?C.ok:rate>=75?'#A66B00':C.red}/></View>
+        <View style={{flexBasis:'47%',flexGrow:1}}><Kpi n={punctual+'%'} label="Ketepatan waktu" color={punctual>=90?C.ok:punctual>=75?'#A66B00':C.red}/></View>
+        <View style={{flexBasis:'47%',flexGrow:1}}><Kpi n={lateSet.size} label="Hari terlambat" color={C.red}/></View>
+        <View style={{flexBasis:'47%',flexGrow:1}}><Kpi n={people.length} label="Karyawan terpantau" color={C.pri}/></View>
+      </View>
+      <Text style={{color:C.mut,fontSize:11}}>Kepatuhan = hari hadir ÷ hari kerja wajib. Minggu, hari libur, dan izin/sakit disetujui tidak dihitung sebagai kewajiban hadir. Ketepatan waktu = hari hadir tanpa status LATE ÷ seluruh hari hadir. A1/A2 tidak dianggap terlambat.</Text>
+      <Text style={{fontWeight:'800',color:C.ink,marginTop:5}}>Kepatuhan kehadiran per unit</Text>
+      {!units.length && <Text style={{color:C.mut}}>Belum ada karyawan pada periode aktif.</Text>}
+      {units.map(u => <View key={u.unit} style={{gap:5,paddingVertical:5}}>
+        <View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{fontWeight:'700',color:C.ink}}>{u.unit}</Text><Text style={{color:C.mut,fontSize:12}}>{u.done}/{u.due} hari · {u.rate}%</Text></View>
+        <View style={{height:10,backgroundColor:C.soft,borderRadius:10,overflow:'hidden'}}><View style={{height:10,width:u.rate+'%',backgroundColor:u.rate>=90?'#159B83':u.rate>=75?'#D59A28':'#D65B5B',borderRadius:10}}/></View>
+      </View>)}
+      <Text style={{color:C.mut,fontSize:11}}>Unit tanpa periode OPEN tidak dimasukkan. Ketidakhadiran belum otomatis dianggap alfa; status perlu ditinjau melalui jadwal dan pengajuan.</Text>
+    </>}
+    {!!errorText && <Text style={{color:C.red,fontSize:12}}>Gagal memuat analisis: {errorText}</Text>}
+    <Btn soft t="Perbarui analisis" onPress={load}/>
+  </Card>;
+}
+
 function ManagerDashboard() {
   const [profiles, setProfiles] = useState<any[]>([]);
   const [attendance, setAttendance] = useState<any[]>([]);
@@ -605,6 +697,7 @@ function ManagerDashboard() {
       <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={unexplained} label="Belum absen / belum ada izin" color="#A66B00" /></View>
       <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={pending} label="Menunggu keputusan manager" color={C.red} /></View>
     </View>
+    <ManagerDisciplinePanel />
     <Card><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><H t="Tren kehadiran 7 hari" /><Text style={{ color: C.mut, fontSize: 11 }}>Persentase</Text></View>
       <View style={{ height: 150, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', gap: 7, paddingTop: 12 }}>
         {trend.map((x, i) => <View key={x.day} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 5 }}>
