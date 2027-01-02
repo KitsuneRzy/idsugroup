@@ -35,23 +35,29 @@ export default function Admin() {
   const role = toUiRole(me?.role ?? 'admin');
   if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, padding: 24 }}><Skeleton /></View>;
   const mainItems = MAIN;
-  const managerHidden = ['Absensi saya', 'Lokasi', 'Koreksi', 'Denda', 'Cuti', 'Periode'];
-  const menu = role === 'MANAGER' ? MORE.filter(([k]) => !managerHidden.includes(k)) : MORE;
+  // Manager hanya mendapat menu pengawasan, pelaporan, dan keputusan akhir.
+  const managerAllowed = ['Pencarian', 'Arsip Dokumen', 'Surat', 'Riwayat Aktivitas', 'Profil'];
+  const menu = role === 'MANAGER' ? MORE.filter(([k]) => managerAllowed.includes(k)) : MORE;
+  const managerTabs = ['Ringkasan', 'Pengajuan', 'Karyawan', 'Laporan', ...managerAllowed];
+  const setTab = (next: string) => {
+    if (role === 'MANAGER' && !managerTabs.includes(next)) return;
+    setT(next);
+  };
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <Hero name={me?.full_name ?? 'Akun'} avatarUri={avatarUrl(me?.avatar_path)} sub={`${ROLE_LABEL[role]} · semua unit · ${t}`} onOut={() => supabase.auth.signOut()} />
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 130 }}>
         {t === 'Ringkasan' && role === 'ADMIN' && <AdminReminders onOpen={() => setT('Pengajuan')} />}{t === 'Ringkasan' && (role === 'MANAGER' ? <ManagerDashboard /> : <Ringkasan />)}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
-        {t === 'Periode' && <Periode />}{t === 'Kalender' && <Kalender />}{t === 'Panjar' && <Panjar />}{t === 'Denda' && <Denda />}{t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat />}
-        {t === 'Koreksi' && <Koreksi role={role} />}{t === 'Pengumuman' && <Pengumuman />}{t === 'Perangkat' && <Perangkat />}{t === 'Lokasi' && <Lokasi />}{t === 'Pengaturan' && <Pengaturan />}
+        {role === 'ADMIN' && t === 'Periode' && <Periode />}{role === 'ADMIN' && t === 'Kalender' && <Kalender />}{role === 'ADMIN' && t === 'Panjar' && <Panjar />}{role === 'ADMIN' && t === 'Denda' && <Denda />}{role === 'ADMIN' && t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat role={role} />}
+        {role === 'ADMIN' && t === 'Koreksi' && <Koreksi role={role} />}{role === 'ADMIN' && t === 'Pengumuman' && <Pengumuman />}{role === 'ADMIN' && t === 'Perangkat' && <Perangkat />}{role === 'ADMIN' && t === 'Lokasi' && <Lokasi />}{role === 'ADMIN' && t === 'Pengaturan' && <Pengaturan />}
         {t === 'Riwayat Aktivitas' && <Aktivitas />}{t === 'Pencarian' && <PencarianGlobal />}{t === 'Arsip Dokumen' && <ArsipDokumen />}{t === 'Profil' && <ProfilStaff />}
       </ScrollView>
-      <Island items={mainItems} active={mainItems.some(x => x.k === t) ? t : '__more'} onPress={k => (k === '__more' ? setMore(true) : setT(k))} />
+      <Island items={mainItems} active={mainItems.some(x => x.k === t) ? t : '__more'} onPress={k => (k === '__more' ? setMore(true) : setTab(k))} />
       <Modal visible={more} transparent animationType="fade" onRequestClose={() => setMore(false)}>
         <Pressable style={{ flex: 1, backgroundColor: '#0008', justifyContent: 'flex-end' }} onPress={() => setMore(false)}>
           <View style={{ backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, gap: 10 }}>
             <H t="Menu lainnya" />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{menu.map(([k, ic]) => <Pressable key={k} onPress={() => { setMore(false); if (k === 'Absensi saya') router.replace('/(app)/absen'); else setT(k); }} style={{ width: '30%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 18, padding: 14, alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{menu.map(([k, ic]) => <Pressable key={k} onPress={() => { setMore(false); if (k === 'Absensi saya') router.replace('/(app)/absen'); else setTab(k); }} style={{ width: '30%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 18, padding: 14, alignItems: 'center' }}>
               <Text style={{ fontSize: 26 }}>{ic}</Text><Text style={{ color: C.pri, fontWeight: '700', fontSize: 12 }}>{k}</Text></Pressable>)}</View>
             <Btn soft t="Tutup" onPress={() => setMore(false)} /></View></Pressable></Modal>
     </View>);
@@ -472,6 +478,7 @@ function Laporan({ role }: { role: string }) {
 function ManagerDashboard() {
   const [profiles, setProfiles] = useState<any[]>([]);
   const [attendance, setAttendance] = useState<any[]>([]);
+  const [leaveToday, setLeaveToday] = useState<any[]>([]);
   const [pending, setPending] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorText, setErrorText] = useState('');
@@ -482,29 +489,32 @@ function ManagerDashboard() {
   });
   const load = useCallback(async () => {
     setLoading(true); setErrorText('');
-    const [p, a, lv, cr] = await Promise.all([
-      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt').eq('active', true).neq('role', 'manager'),
+    const [p, a, lvToday, lvPending, cr] = await Promise.all([
+      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt').eq('active', true).in('role', ['employee', 'unit_head']),
       supabase.from('attendance').select('user_id,work_date,kind,allowance').gte('work_date', days[0]).lte('work_date', days[6]),
+      supabase.from('leave_requests').select('id,user_id,type,workflow_status').eq('day', today()).eq('workflow_status', 'APPROVED'),
       supabase.from('leave_requests').select('id').eq('workflow_status', 'PENDING_MANAGER'),
       supabase.from('attendance_correction_requests').select('id').eq('workflow_status', 'PENDING_MANAGER')
     ]);
-    const failed = [p.error, a.error, lv.error, cr.error].find(Boolean);
+    const failed = [p.error, a.error, lvToday.error, lvPending.error, cr.error].find(Boolean);
     if (failed) setErrorText(failed.message);
-    setProfiles(p.data ?? []); setAttendance(a.data ?? []);
-    setPending((lv.data?.length ?? 0) + (cr.data?.length ?? 0));
+    setProfiles(p.data ?? []); setAttendance(a.data ?? []); setLeaveToday(lvToday.data ?? []);
+    setPending((lvPending.data?.length ?? 0) + (cr.data?.length ?? 0));
     setLoading(false);
   }, [days.join('|')]);
   useEffect(() => { void load(); }, [load]);
   const eligible = profiles.filter(x => !(x.unit === 'IDSUCON' && x.is_head && x.exempt));
   const todayRows = attendance.filter(x => x.work_date === today() && x.kind === 'CHECK_IN');
   const presentIds = new Set(todayRows.map(x => x.user_id));
+  const approvedLeave = leaveToday.filter(x => ['IZIN', 'SAKIT'].includes(String(x.type ?? '').toUpperCase()));
+  const izinIds = new Set(approvedLeave.filter(x => String(x.type).toUpperCase() === 'IZIN').map(x => x.user_id));
+  const sakitIds = new Set(approvedLeave.filter(x => String(x.type).toUpperCase() === 'SAKIT').map(x => x.user_id));
   const present = presentIds.size;
-  const late = todayRows.filter(x => x.allowance === 'LATE').length;
+  const late = new Set(todayRows.filter(x => x.allowance === 'LATE').map(x => x.user_id)).size;
   const pct = eligible.length ? Math.round(present / eligible.length * 100) : 0;
   const trend = days.map(day => {
     const ids = new Set(attendance.filter(x => x.work_date === day && x.kind === 'CHECK_IN').map(x => x.user_id));
-    const total = eligible.length ? Math.round(ids.size / eligible.length * 100) : 0;
-    return { day, value: total, count: ids.size };
+    return { day, value: eligible.length ? Math.round(ids.size / eligible.length * 100) : 0, count: ids.size };
   });
   const units = [...new Set(eligible.map(x => x.unit).filter(Boolean))].sort().map(unit => {
     const members = eligible.filter(x => x.unit === unit);
@@ -512,6 +522,9 @@ function ManagerDashboard() {
     return { unit, total: members.length, count, rate: members.length ? Math.round(count / members.length * 100) : 0 };
   });
   const maxTrend = Math.max(10, ...trend.map(x => x.value));
+  const notPresent = Math.max(0, eligible.length - present);
+  const notPresentExplained = Math.min(notPresent, izinIds.size + sakitIds.size);
+  const unexplained = Math.max(0, notPresent - notPresentExplained);
   return (<>
     <View style={{ backgroundColor: '#101A43', borderRadius: 26, padding: 20, gap: 12, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -528,8 +541,11 @@ function ManagerDashboard() {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
       <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={eligible.length} label="Total karyawan aktif" color={C.pri} /></View>
       <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={present} label="Sudah absen masuk" color={C.ok} /></View>
-      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={eligible.length - present} label="Belum absen" color="#A66B00" /></View>
-      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={pending} label="Menunggu keputusan" color={C.red} /></View>
+      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={izinIds.size} label="Izin disetujui hari ini" color="#A66B00" /></View>
+      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={sakitIds.size} label="Sakit disetujui hari ini" color="#A66B00" /></View>
+      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={late} label="Terlambat hari ini" color={C.red} /></View>
+      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={unexplained} label="Belum absen / belum ada izin" color="#A66B00" /></View>
+      <View style={{ flexBasis: '47%', flexGrow: 1 }}><Kpi n={pending} label="Menunggu keputusan manager" color={C.red} /></View>
     </View>
     <Card><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><H t="Tren kehadiran 7 hari" /><Text style={{ color: C.mut, fontSize: 11 }}>Persentase</Text></View>
       <View style={{ height: 150, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', gap: 7, paddingTop: 12 }}>
@@ -539,7 +555,7 @@ function ManagerDashboard() {
           <Text style={{ color: C.mut, fontSize: 10 }}>{x.day.slice(8)}</Text>
         </View>)}
       </View>
-      <Text style={{ color: C.mut, fontSize: 11 }}>Jumlah karyawan yang melakukan absen masuk dibandingkan total karyawan aktif.</Text>
+      <Text style={{ color: C.mut, fontSize: 11 }}>Jumlah karyawan yang melakukan absen masuk dibandingkan total karyawan operasional aktif.</Text>
     </Card>
     <Card><H t="Performa kehadiran per unit" />
       {!units.length && <Text style={{ color: C.mut }}>Belum ada data unit.</Text>}
@@ -549,11 +565,10 @@ function ManagerDashboard() {
       </View>)}
     </Card>
     <Card><H t="Ringkasan operasional" />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}><Text style={{ color: C.mut }}>Karyawan terlambat hari ini</Text><Text style={{ color: late ? C.red : C.ok, fontWeight: '800' }}>{late}</Text></View>
-      <View style={{ height: 1, backgroundColor: C.line }} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}><Text style={{ color: C.mut }}>Total unit terpantau</Text><Text style={{ fontWeight: '800' }}>{units.length}</Text></View>
       <View style={{ height: 1, backgroundColor: C.line }} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8 }}><Text style={{ color: C.mut }}>Pengajuan menunggu manager</Text><Text style={{ color: pending ? C.red : C.ok, fontWeight: '800' }}>{pending}</Text></View>
+      <Text style={{ color: C.mut, fontSize: 11 }}>Angka belum absen adalah indikasi pemantauan, bukan otomatis dinyatakan alfa.</Text>
     </Card>
     {!!errorText && <Card><Text style={{ color: C.red }}>Sebagian data tidak berhasil dimuat: {errorText}</Text></Card>}
     <Btn soft t="Muat ulang dashboard" onPress={load} />
@@ -672,14 +687,14 @@ const suratHtml = (x: any) => `<html><body style="font-family:serif;padding:44px
 <p>Berdasarkan catatan absensi, pada tanggal <b>${x.work_date}</b> Saudara/i terlambat melakukan absen masuk setelah seluruh kuota allowance keterlambatan pada periode berjalan habis.</p>
 <p>Dengan ini Saudara/i diberikan <b>Surat Peringatan ke-${x.level}</b>. Mohon untuk menjaga kedisiplinan waktu kerja. Pelanggaran berulang dapat dikenai sanksi sesuai ketentuan perusahaan.</p>
 <div style="float:right;text-align:center;margin-top:30px">Mengetahui,<br><br><br><br>(__________________)<br>Super Admin</div></body></html>`;
-function Surat() {
+function Surat({ role = 'ADMIN' }: { role?: string }) {
   const [l, load] = useList('warning_letters', '*, profiles(full_name,unit)', 'issued_at');
   return (<><Card><Text style={{ color: C.mut }}>Surat peringatan terbit otomatis untuk karyawan BASC yang terlambat setelah semua allowance (2 kali + 2 kali) habis dalam satu periode.</Text></Card>
     {!l.length && <Card><Text>Belum ada surat peringatan.</Text></Card>}
     {l.map(x => <Card key={x.id}><Text style={{ fontWeight: '800' }}>{x.profiles?.full_name} · {x.profiles?.unit}</Text><Text>SP-{x.level} · tanggal {x.work_date}</Text><Text style={{ color: C.mut }}>{x.reason}</Text>
       <Text style={{ fontWeight: '700', color: x.status === 'BARU' ? C.red : C.ok }}>{x.status === 'BARU' ? 'BARU, belum diserahkan' : 'Sudah diserahkan'}</Text>
       <Btn t="Cetak surat" onPress={() => Print.printAsync({ html: suratHtml(x) })} />
-      {x.status === 'BARU' && <Btn soft t="Tandai sudah diserahkan" onPress={async () => { await supabase.from('warning_letters').update({ status: 'DISERAHKAN' }).eq('id', x.id); load(); }} />}</Card>)}</>);
+      {role === 'ADMIN' && x.status === 'BARU' && <Btn soft t="Tandai sudah diserahkan" onPress={async () => { await supabase.from('warning_letters').update({ status: 'DISERAHKAN' }).eq('id', x.id); load(); }} />}</Card>)}</>);
 }
 
 function CutiAdmin() {
@@ -825,7 +840,7 @@ function AnalisisDisiplin() {
     if(a>b) return notify('Tanggal awal tidak boleh melewati tanggal akhir');
     setBusy(true);
     const [p,at]=await Promise.all([
-      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt').eq('active',true).neq('role','manager').order('full_name'),
+      supabase.from('profiles').select('id,full_name,unit,role,active,is_head,exempt').eq('active',true).in('role',['employee','unit_head']).order('full_name'),
       supabase.from('attendance').select('user_id,work_date,allowance').eq('kind','CHECK_IN').gte('work_date',a).lte('work_date',b)
     ]);
     const e=p.error ?? at.error; if(e){err(e);setBusy(false);return;}
