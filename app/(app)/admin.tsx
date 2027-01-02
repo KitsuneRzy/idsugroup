@@ -36,7 +36,7 @@ export default function Admin() {
   if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, padding: 24 }}><Skeleton /></View>;
   const mainItems = MAIN;
   // Manager hanya mendapat menu pengawasan, pelaporan, dan keputusan akhir.
-  const managerAllowed = ['Pencarian', 'Arsip Dokumen', 'Surat', 'Riwayat Aktivitas', 'Profil'];
+  const managerAllowed = ['Monitoring Absensi', 'Pencarian', 'Arsip Dokumen', 'Surat', 'Riwayat Aktivitas', 'Profil'];
   const menu = role === 'MANAGER' ? MORE.filter(([k]) => managerAllowed.includes(k)) : MORE;
   const managerTabs = ['Ringkasan', 'Pengajuan', 'Karyawan', 'Laporan', ...managerAllowed];
   const setTab = (next: string) => {
@@ -50,7 +50,7 @@ export default function Admin() {
         {t === 'Ringkasan' && role === 'ADMIN' && <AdminReminders onOpen={() => setT('Pengajuan')} />}{t === 'Ringkasan' && (role === 'MANAGER' ? <ManagerDashboard /> : <Ringkasan />)}{t === 'Pengajuan' && <Pengajuan role={role} />}{t === 'Karyawan' && <Karyawan role={role} />}{t === 'Laporan' && <Laporan role={role} />}
         {role === 'ADMIN' && t === 'Periode' && <Periode />}{role === 'ADMIN' && t === 'Kalender' && <Kalender />}{role === 'ADMIN' && t === 'Panjar' && <Panjar />}{role === 'ADMIN' && t === 'Denda' && <Denda />}{role === 'ADMIN' && t === 'Cuti' && <CutiAdmin />}{t === 'Surat' && <Surat role={role} />}
         {role === 'ADMIN' && t === 'Koreksi' && <Koreksi role={role} />}{role === 'ADMIN' && t === 'Pengumuman' && <Pengumuman />}{role === 'ADMIN' && t === 'Perangkat' && <Perangkat />}{role === 'ADMIN' && t === 'Lokasi' && <Lokasi />}{role === 'ADMIN' && t === 'Pengaturan' && <Pengaturan />}
-        {t === 'Riwayat Aktivitas' && <Aktivitas />}{t === 'Pencarian' && <PencarianGlobal />}{t === 'Arsip Dokumen' && <ArsipDokumen />}{t === 'Profil' && <ProfilStaff />}
+        {role === 'MANAGER' && t === 'Monitoring Absensi' && <MonitoringAbsensi />}{t === 'Riwayat Aktivitas' && <Aktivitas />}{t === 'Pencarian' && <PencarianGlobal />}{t === 'Arsip Dokumen' && <ArsipDokumen />}{t === 'Profil' && <ProfilStaff />}
       </ScrollView>
       <Island items={mainItems} active={mainItems.some(x => x.k === t) ? t : '__more'} onPress={k => (k === '__more' ? setMore(true) : setTab(k))} />
       <Modal visible={more} transparent animationType="fade" onRequestClose={() => setMore(false)}>
@@ -475,6 +475,64 @@ function Laporan({ role }: { role: string }) {
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Btn disabled={busy} t="Cetak" onPress={() => printSaved(r.html)} /></View><View style={{ flex: 1 }}><Btn disabled={busy} soft t="Simpan PDF" onPress={() => pdf(r.html, r.name)} /></View>
         {role === 'ADMIN' && <Pressable onPress={async () => { const { error } = await supabase.from('saved_reports').delete().eq('id', r.id); if (error) return err(error); await load(); }} style={{ justifyContent: 'center' }}><Text style={{ color: C.red }}>Hapus</Text></Pressable>}</View></View>)}</Card><AnalisisDisiplin /></>);
 }
+function MonitoringAbsensi() {
+  const [rows, setRows] = useState<any[]>([]);
+  const [profiles, setProfiles] = useState<Record<string, any>>({});
+  const [from, setFrom] = useState(today().slice(0, 8) + '01');
+  const [to, setTo] = useState(today());
+  const [unit, setUnit] = useState('ALL');
+  const [search, setSearch] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    if (from > to) return notify('Tanggal awal tidak boleh melewati tanggal akhir.');
+    setBusy(true);
+    const [p, a] = await Promise.all([
+      supabase.from('profiles').select('id,full_name,unit,role').eq('active', true).in('role', ['employee', 'unit_head']),
+      supabase.from('attendance').select('id,user_id,work_date,kind,captured_at,photo_path,lat,lng,in_radius,reason,allowance,overtime_hours,fine').gte('work_date', from).lte('work_date', to).order('captured_at', { ascending: false }).limit(500)
+    ]);
+    const error = p.error ?? a.error;
+    if (error) { err(error); setBusy(false); return; }
+    const map = Object.fromEntries((p.data ?? []).map(x => [x.id, x]));
+    setProfiles(map);
+    setRows((a.data ?? []).filter(x => !!map[x.user_id]));
+    setBusy(false);
+  };
+  useEffect(() => { void load(); }, []);
+  const shown = rows.filter(x => {
+    const p = profiles[x.user_id];
+    return (unit === 'ALL' || p?.unit === unit) &&
+      [p?.full_name, p?.unit, x.work_date, x.kind, x.reason].join(' ').toLowerCase().includes(search.toLowerCase());
+  });
+  const label: any = { CHECK_IN: 'Absen masuk', MIDDAY: 'Absen siang', CHECK_OUT: 'Absen pulang' };
+  return (<>
+    <Card><H t="Monitoring absensi seluruh unit" /><Text style={{ color: C.mut }}>Mode pengawasan: Manager dapat melihat catatan absensi, foto, waktu, dan lokasi tanpa mengubah data absensi.</Text>
+      <Chips opts={['ALL', ...UNITS]} v={unit} set={setUnit} />
+      <In label="Dari tanggal (YYYY-MM-DD)" value={from} onChangeText={setFrom} />
+      <In label="Sampai tanggal (YYYY-MM-DD)" value={to} onChangeText={setTo} />
+      <In label="Cari nama, unit, tanggal, atau jenis absensi" value={search} onChangeText={setSearch} />
+      <Btn disabled={busy} t={busy ? 'Memuat…' : 'Terapkan filter'} onPress={load} />
+      <Text style={{ color: C.mut, fontSize: 12 }}>Maksimal 500 catatan per pencarian. Gunakan rentang tanggal lebih pendek jika data belum lengkap.</Text>
+    </Card>
+    <Card><H t={`Hasil monitoring · ${shown.length} catatan`} />
+      {!shown.length && <Text style={{ color: C.mut }}>Tidak ada catatan pada filter ini.</Text>}
+      {shown.map(x => {
+        const p = profiles[x.user_id] ?? {};
+        return <View key={x.id} style={{ borderTopWidth: 1, borderColor: C.line, paddingTop: 10, paddingBottom: 8, gap: 5 }}>
+          <Text style={{ fontWeight: '800' }}>{p.full_name ?? 'Karyawan'} · {p.unit ?? '-'}</Text>
+          <Text>{x.work_date} · {label[x.kind] ?? x.kind}</Text>
+          <Text style={{ color: C.mut, fontSize: 12 }}>Waktu: {x.captured_at ? String(x.captured_at).replace('T', ' ').slice(0, 19) : '-'} · Allowance: {x.allowance ?? '-'}</Text>
+          {!!x.reason && <Text style={{ color: C.mut }}>Catatan: {x.reason}</Text>}
+          {x.in_radius != null && <Text style={{ color: x.in_radius ? C.ok : C.red, fontWeight: '700' }}>{x.in_radius ? 'Dalam radius lokasi' : 'Di luar radius lokasi'}</Text>}
+          {x.photo_path && <SignedImg bucket="photos" path={x.photo_path} size={112} />}
+          {x.lat != null && x.lng != null && <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps?q=${x.lat},${x.lng}`)}>
+            <Text style={{ color: C.pri, fontWeight: '800' }}>📍 Lihat GPS di Google Maps</Text>
+          </Pressable>}
+        </View>;
+      })}
+    </Card>
+  </>);
+}
+
 function ManagerDashboard() {
   const [profiles, setProfiles] = useState<any[]>([]);
   const [attendance, setAttendance] = useState<any[]>([]);
