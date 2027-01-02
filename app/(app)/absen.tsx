@@ -88,6 +88,7 @@ export default function Absen() {
   return (
     <><ScrollView style={{ flex: 1, backgroundColor: '#F1F4FB' }} contentContainerStyle={[s.c, { paddingBottom: 130 }]} keyboardShouldPersistTaps="handled">
       <Hero bleed={20} avatarUri={avatarUrl(me.avatar_path)} name={me.full_name} sub={me.unit + (me.is_head ? ' · Kepala unit' : '')} clock={wib().toISOString().slice(11, 16).replace(':', '.')} onOut={() => supabase.auth.signOut()} />
+      {me.role === 'admin' && <Pressable onPress={() => router.replace('/(app)/admin')} style={{ backgroundColor: '#2B3FD6', paddingVertical: 13, paddingHorizontal: 16, borderRadius: 14, alignItems: 'center' }}><Text style={{ color: '#fff', fontWeight: '800' }}>🛠️ Kembali ke Panel Admin</Text></Pressable>}
       <Ann />
       <Reveal>
       {sp && sp.work_date === today() && <View style={s.sp}><Text style={s.spt}>⚠️ SURAT PERINGATAN SP-{sp.level} DITERBITKAN</Text><Text style={{ color: '#fff' }}>Anda terlambat setelah semua allowance habis. Hubungi Admin.</Text></View>}
